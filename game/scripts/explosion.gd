@@ -1,6 +1,8 @@
 extends RefCounted
 ## Constrói explosões (partículas + clarão) com auto-limpeza.
 
+const Shot := preload("res://scripts/shot.gd")
+
 static var _dot: Texture2D
 
 
@@ -50,7 +52,7 @@ static func spawn(parent: Node, pos: Vector2, color: Color, count: int, speed: f
 	parts.process_material = mat
 	root.add_child(parts)
 	var flash := Sprite2D.new()
-	flash.texture = dot_texture()
+	flash.texture = Shot._orb(Color(1, 1, 1), color, 64, 64, 0.3, 0.7, 0.75)
 	flash.modulate = Color(1, 1, 1, 0.9)
 	flash.scale = Vector2(3.0, 3.0)
 	root.add_child(flash)

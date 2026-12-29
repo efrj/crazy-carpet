@@ -3,6 +3,7 @@ extends Area2D
 ## Texturas procedurais compartilhadas (GradientTexture2D radial).
 
 static var _tex_cache: Dictionary = {}
+static var _add_material: CanvasItemMaterial
 
 var velocity: Vector2 = Vector2(900, 0)
 var hostile: bool = false
@@ -67,6 +68,14 @@ func setup(pos: Vector2, vel: Vector2, is_hostile: bool, kind: String = "dart", 
 		shape.shape = circle
 		add_child(shape)
 	add_child(sprite)
+	if not hostile:
+		if _add_material == null:
+			_add_material = CanvasItemMaterial.new()
+			_add_material.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		sprite.material = _add_material
+		sprite.scale = Vector2(1.35, 1.35)
+		var pulse: Tween = sprite.create_tween()
+		pulse.tween_property(sprite, "scale", Vector2.ONE, 0.12)
 	area_entered.connect(_on_area)
 
 

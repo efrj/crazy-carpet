@@ -29,7 +29,7 @@ func setup(stage_index: int, game: Node) -> void:
 func _build_back() -> void:
 	var far_tex: Texture2D = load(String(_def["far"]))
 	var far_scale: float = maxf(1280.0 / far_tex.get_size().x, 720.0 / far_tex.get_size().y)
-	_strips.append(_make_strip(far_tex, far_scale, 4, float(_def["scroll"]), 360.0, 0.0, Color.WHITE))
+	_strips.append(_make_strip(far_tex, far_scale, 4, float(_def["scroll"]), 360.0, 0.0, Color(0.88, 0.86, 0.92)))
 	var near_tex: Texture2D = load(String(_def["near"]))
 	var near_y: float = 720.0 - near_tex.get_size().y / 2.0 + 40.0
 	var mid_speed: float = (float(_def["scroll"]) + float(_def["near_scroll"])) / 2.0
