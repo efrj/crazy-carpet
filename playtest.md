@@ -32,4 +32,8 @@ Evidências: `cc-logs/tests24.log` (350 verdes), `cc-logs/tour11.log`
 
 ## Onda 3 (ship gate) — build `bd9749b`
 
-(pendente)
+Build congelado: `bd9749ba0a1cb591b41362d0f66a5396184fa340`
+(`game/` idêntico desde esse commit; só `docs/`, `release-log/`,
+`playtest.md` e `README.md` mudaram depois).
+
+(veredito pendente)
