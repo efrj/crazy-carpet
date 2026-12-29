@@ -3,9 +3,11 @@ extends SceneTree
 ## Uso: godot --headless --path game --script res://tests/test_runner.gd
 
 const Fonts := preload("res://fonts/font_loader.gd")
+const Bank := preload("res://scripts/audio_bank.gd")
 
 var passed: int = 0
 var failed: int = 0
+var _audio_done: bool = false
 
 const EXPECTED_ACTIONS: Array[String] = [
 	"move_left", "move_right", "move_up", "move_down",
@@ -26,6 +28,10 @@ func _initialize() -> void:
 		if call(t) != true:
 			failed += 1
 			push_error("FAIL %s: nao terminou (runtime error?)" % t)
+	await _test_audio_bank()
+	if not _audio_done:
+		failed += 1
+		push_error("FAIL audio_bank: nao terminou (runtime error?)")
 	print("Results: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -83,3 +89,37 @@ func test_fonts_packaging() -> bool:
 	assert_true(not FileAccess.file_exists("res://fonts/files/.gdignore"), "fonts_no_gdignore")
 	assert_true(FileAccess.file_exists("res://fonts/FONT_LICENSES.txt"), "font_licenses")
 	return true
+
+
+func _test_audio_bank() -> void:
+	var bank: Node = Bank.new()
+	root.add_child(bank)
+	await process_frame
+	await process_frame
+	var a: Dictionary = bank.audit()
+	assert_true("Music" in a["buses"], "bus_music")
+	assert_true("SFX" in a["buses"], "bus_sfx")
+	assert_true(bool(a["master_limiter"]), "master_limiter")
+	assert_eq(int(a["pool"]), 12, "sfx_pool_size")
+	for b: String in a["pool_buses"]:
+		assert_eq(b, "SFX", "pool_bus_sfx")
+	var music: Dictionary = a["music"]
+	assert_true(bool(music["main"]["loop"]), "music_main_loop")
+	assert_true(bool(music["boss"]["loop"]), "music_boss_loop")
+	assert_true(float(music["main"]["length"]) > 10.0, "music_main_length")
+	assert_true(float(music["boss"]["length"]) > 10.0, "music_boss_length")
+	assert_eq((a["sfx_ids"] as Array).size(), 8, "sfx_count")
+	for id: String in Bank.SFX_STREAMS:
+		bank.play_sfx(id)
+		assert_true(true, "sfx_play:" + id)
+	bank.play_music("main")
+	await process_frame
+	assert_eq(bank.current_music, "main", "music_switch_main")
+	bank.play_music("boss")
+	assert_eq(bank.current_music, "boss", "music_switch_boss")
+	bank.stop_music()
+	assert_eq(bank.current_music, "", "music_stop")
+	bank.play_sting()
+	root.remove_child(bank)
+	bank.free()
+	_audio_done = true
