@@ -27,13 +27,14 @@ const EnemyDefs := preload("res://scripts/enemy_defs.gd")
 const StageDefs := preload("res://scripts/stage_defs.gd")
 const Explosion := preload("res://scripts/explosion.gd")
 
-const VERSION: String = "0.1.0"
+const VERSION: String = "0.1.1"
 const SAVE_PATH: String = "user://crazy_carpet.cfg"
 const START_LIVES: int = 3
 const KILLS_PER_DROP: int = 6
 const MAX_CONTINUES: int = 5
 const MAX_ENEMY_SHOTS: int = 60
 const MAX_PLAYER_SHOTS: int = 24
+const RESTART_ARM_MS: int = 1000
 
 enum State { TITLE, PLAY, BOSS_WARN, BOSS, STAGE_CLEAR, GAME_OVER, WIN }
 
@@ -67,6 +68,9 @@ var _death_tip: bool = false
 var _power_tip: bool = false
 var _stage_start_score: int = 0
 var _run_gen: int = 0
+var _restart_armed_msec: int = 0
+var _pending_tip: String = ""
+var _pending_tip_dur: float = 0.0
 
 
 func _ready() -> void:
@@ -117,7 +121,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("pause"):
 			set_paused(false)
 		elif event.is_action_pressed("restart"):
-			restartstage()
+			_ask_restart()
 		elif event.is_action_pressed("title"):
 			to_title()
 		return
@@ -150,7 +154,9 @@ func set_paused(value: bool) -> void:
 		hud.set_pause_visible(true)
 	else:
 		_paused = false
+		_restart_armed_msec = 0
 		get_tree().paused = false
+		hud.set_pause_armed(false)
 		hud.set_pause_visible(false)
 
 
@@ -189,6 +195,17 @@ func restartstage() -> void:
 	screens.hide_all()
 	hud.set_hud_visible(true)
 	start_stage(stage_index)
+
+
+func _ask_restart() -> void:
+	var now: int = Time.get_ticks_msec()
+	if now < _restart_armed_msec:
+		_restart_armed_msec = 0
+		hud.set_pause_armed(false)
+		restartstage()
+	else:
+		_restart_armed_msec = now + RESTART_ARM_MS
+		hud.set_pause_armed(true)
 
 
 func confirm_continue() -> void:
@@ -252,6 +269,7 @@ func start_stage(i: int) -> void:
 	_p_spawned = false
 	_p_collected = false
 	guide_beat = -1 if i == 0 else 99
+	_pending_tip = ""
 	boss_hide.emit()
 	hint_hidden.emit()
 	state = State.PLAY
@@ -310,18 +328,19 @@ func _tick_guide(delta: float) -> void:
 				_hide_beat(20)
 		20:
 			if _p_spawned:
-				_show_beat(2, "Pegue o P: tiro mais forte (até 3!)", 9.0)
+				_show_beat(2, "Pegue o P (até 3!) — dano tira 1 nível", 9.0)
 			elif stage.clock >= 25.0:
-				_show_beat(3, "Inimigos vêm em grupo — fuja dos tiros ROSA!", 5.0)
+				_show_beat(3, "Inimigos vêm em grupo — fuja dos tiros COLORIDOS!", 5.0)
 		2:
 			if _p_collected or guide_left <= 0.0:
 				_hide_beat(30)
 		30:
 			if stage.clock >= 25.0:
-				_show_beat(3, "Inimigos vêm em grupo — fuja dos tiros ROSA!", 5.0)
+				_show_beat(3, "Inimigos vêm em grupo — fuja dos tiros COLORIDOS!", 5.0)
 		3:
 			if guide_left <= 0.0:
 				_hide_beat(99)
+				_flush_pending_tip()
 
 
 func _begin_boss_warn() -> void:
@@ -332,7 +351,7 @@ func _begin_boss_warn() -> void:
 	bank.play_sfx("warning")
 	bank.play_music("boss")
 	hint_hidden.emit()
-	banner_asked.emit("CHEFÃO: " + String(EnemyDefs.BOSSES[boss_id]["name"]), "Prepare-se!")
+	hud.show_banner("CHEFÃO: " + String(EnemyDefs.BOSSES[boss_id]["name"]), "Fique no meio-esquerda — ESC pausa", 1.2)
 
 
 func _spawn_boss() -> void:
@@ -401,17 +420,31 @@ func _on_player_died() -> void:
 		hp_changed.emit(player.hp, lives)
 		power_changed.emit(player.power)
 		bank.play_sfx("powerup")
-		if stage_index == 0 and not _death_tip and guide_beat == 99:
+		if stage_index == 0 and not _death_tip:
 			_death_tip = true
-			_show_ephemeral_tip("Dica: fique no meio da tela, há mais espaço para fugir", 5.0)
+		_tip_or_queue("Dica: fique no meio da tela, há mais espaço para fugir", 5.0)
 	else:
 		_game_over()
 
 
 func _show_ephemeral_tip(text: String, duration: float) -> void:
 	hint_asked.emit(text)
-	await get_tree().create_timer(duration).timeout
+	await get_tree().create_timer(duration, false).timeout
 	hud.hide_hint_matching(text)
+
+
+func _tip_or_queue(text: String, duration: float) -> void:
+	if guide_beat == 99:
+		_show_ephemeral_tip(text, duration)
+	else:
+		_pending_tip = text
+		_pending_tip_dur = duration
+
+
+func _flush_pending_tip() -> void:
+	if _pending_tip != "":
+		_show_ephemeral_tip(_pending_tip, _pending_tip_dur)
+		_pending_tip = ""
 
 
 func _freeze_field() -> void:
@@ -514,9 +547,9 @@ func on_player_hit(pos: Vector2, power_dropped: bool = false) -> void:
 	bank.play_sfx("player_hit")
 	if player:
 		power_changed.emit(player.power)
-	if power_dropped and stage_index == 0 and not _power_tip and guide_beat == 99:
+	if power_dropped and stage_index == 0 and not _power_tip:
 		_power_tip = true
-		_show_ephemeral_tip("Levou dano! Poder caiu — pegue P de novo", 4.0)
+		_tip_or_queue("Levou dano! Poder caiu — pegue P de novo", 4.0)
 
 
 func spawn_pickup(pos: Vector2) -> void:

@@ -63,7 +63,7 @@ func show_end(win: bool, score: int, best: int, stage_index: int) -> void:
 		_end_primary.text = "Jogar de novo"
 	elif _game.continues_left > 0:
 		_end_title.text = "FIM DE JOGO"
-		_end_info.text = "Fase %d — Placar: %07d" % [stage_index + 1, score]
+		_end_info.text = "Fase %d — Placar: %07d\n(continuar: o placar volta ao início da fase)" % [stage_index + 1, score]
 		_end_primary.text = "Continuar (%d restantes)" % _game.continues_left
 	else:
 		_end_title.text = "FIM DE JOGO"
@@ -175,7 +175,7 @@ func _build_title() -> void:
 	mark.size = Vector2(760, 130)
 	word.add_child(mark)
 	box.add_child(_label("Um tributo moderno ao Magic Carpet do NES", Fonts.BODY_ID, 24, Color("ffe9d2")))
-	_press = _label("Pressione ENTER", Fonts.BODY_BOLD_ID, 30, Color("ffe45c"))
+	_press = _label("Pressione ENTER / ESPAÇO / A", Fonts.BODY_BOLD_ID, 30, Color("fff7e6"))
 	box.add_child(_press)
 	var buttons := HBoxContainer.new()
 	buttons.name = "Buttons"
@@ -191,7 +191,7 @@ func _build_title() -> void:
 	buttons.add_child(help)
 	_best_label = _label("Recorde: 0", Fonts.NUMERIC_ID, 24, Color("fff7e6"))
 	box.add_child(_best_label)
-	box.add_child(_label("Setas/WASD move  •  Tiro automático  •  ESC pausa", Fonts.BODY_ID, 20, Color("f5b301")))
+	box.add_child(_label("Setas/WASD move  •  Tiro automático  •  ESC pausa  •  F1 ajuda  •  M mudo", Fonts.BODY_ID, 20, Color("f5b301")))
 
 
 func _build_help() -> void:
@@ -222,7 +222,7 @@ func _build_help() -> void:
 		"Pegue o P para fortalecer (até 3); dano reduz o poder",
 		"Desvie dos tiros coloridos; chefão no fim de cada fase",
 		"Pausa: ESC   •   Ajuda: F1   •   Mudo: M",
-		"Na pausa: R recomeça a fase, T volta ao título",
+		"Na pausa: R 2x recomeça a fase, T volta ao título",
 		"Corações = vida atual • ×N = vidas • 5 continues por run",
 	]:
 		box.add_child(_label(line, Fonts.BODY_ID, 24, Color("fff7e6")))

@@ -19,6 +19,8 @@ var _mute: Label
 var _progress: ProgressBar
 var _pause_box: Control
 var _pause_first: Button
+var _pause_resume: Label
+var _hint_kept: bool = false
 var _banner_tween: Tween
 var _top_margin: MarginContainer
 var _game: Node
@@ -32,6 +34,7 @@ func set_hud_visible(value: bool) -> void:
 		_banner_box.visible = false
 		_boss_plate.visible = false
 		_hint.visible = false
+		_hint_kept = false
 		_pause_box.visible = false
 
 
@@ -61,11 +64,22 @@ func set_pause_visible(value: bool) -> void:
 	_pause_box.visible = value
 	if value:
 		hide_banner()
+		_hint_kept = _hint.visible
 		_hint.visible = false
 		if is_instance_valid(_pause_first):
 			_pause_first.grab_focus()
-	elif _hint.text != "" and _game.state == 1 and _game.stage_index == 0 and int(_game.guide_beat) in [0, 1, 2, 3]:
+	elif _hint_kept and _hint.text != "":
 		_hint.visible = true
+		_hint_kept = false
+
+
+func set_pause_armed(armed: bool) -> void:
+	if not is_instance_valid(_pause_resume):
+		return
+	if armed:
+		_pause_resume.text = "Aperte R DE NOVO para recomeçar!"
+	else:
+		_pause_resume.text = "ESC continuar • R 2x recomeçar • T título • F1 ajuda • M mudo"
 
 
 func set_mute_visible(value: bool) -> void:
@@ -78,7 +92,7 @@ func hide_banner() -> void:
 	_banner_box.visible = false
 
 
-func show_banner(text: String, sub: String) -> void:
+func show_banner(text: String, sub: String, hold: float = 2.0) -> void:
 	_banner_title.text = text
 	_banner_sub.text = sub
 	_banner_box.visible = true
@@ -87,7 +101,7 @@ func show_banner(text: String, sub: String) -> void:
 		_banner_tween.kill()
 	_banner_tween = create_tween()
 	_banner_tween.tween_property(_banner_box, "modulate:a", 1.0, 0.3)
-	_banner_tween.tween_interval(2.0)
+	_banner_tween.tween_interval(hold)
 	_banner_tween.tween_property(_banner_box, "modulate:a", 0.0, 0.5)
 	_banner_tween.tween_callback(_banner_box.hide)
 
@@ -98,11 +112,13 @@ func show_hint(text: String) -> void:
 
 
 func hide_hint() -> void:
+	_hint_kept = false
 	_hint.visible = false
 
 
 func hide_hint_matching(text: String) -> void:
 	if _hint.visible and _hint.text == text:
+		_hint_kept = false
 		_hint.visible = false
 
 
@@ -240,7 +256,7 @@ func _build() -> void:
 	_boss_box = VBoxContainer.new()
 	_boss_box.add_theme_constant_override("separation", 2)
 	_boss_plate.add_child(_boss_box)
-	_boss_name = _label("", Fonts.BODY_BOLD_ID, 22, Color("ff8a9e"))
+	_boss_name = _label("", Fonts.BODY_BOLD_ID, 22, Color("fff7e6"))
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_box.add_child(_boss_name)
 	_boss_bar = ProgressBar.new()
@@ -323,7 +339,11 @@ func _build() -> void:
 	pause_center.add_child(pause_plate)
 	_mute = _label("MUDO (M)", Fonts.BODY_BOLD_ID, 20, Color("ff8a9e"))
 	_mute.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_mute.position -= Vector2(160, 60)
+	_mute.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_mute.offset_left = -220.0
+	_mute.offset_top = -64.0
+	_mute.offset_right = -16.0
+	_mute.offset_bottom = -16.0
 	_mute.visible = false
 	add_child(_mute)
 	var pause_inner := VBoxContainer.new()
@@ -331,7 +351,8 @@ func _build() -> void:
 	var paused := _label("PAUSADO", Fonts.DISPLAY_ID, 56, Color("fff7e6"))
 	paused.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_inner.add_child(paused)
-	var resume := _label("ESC continuar • R recomeçar • T título", Fonts.BODY_ID, 22, Color("f5b301"))
+	var resume := _label("ESC continuar • R 2x recomeçar • T título • F1 ajuda • M mudo", Fonts.BODY_ID, 22, Color("f5b301"))
+	_pause_resume = resume
 	resume.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_inner.add_child(resume)
 	var prow := HBoxContainer.new()
@@ -343,7 +364,7 @@ func _build() -> void:
 	_pause_first = b_resume
 	prow.add_child(b_resume)
 	var b_restart := _button("Recomeçar")
-	b_restart.pressed.connect(func() -> void: _game.restart_stage())
+	b_restart.pressed.connect(func() -> void: _game.restartstage())
 	prow.add_child(b_restart)
 	var b_title := _button("Título")
 	b_title.pressed.connect(func() -> void: _game.to_title())
