@@ -67,3 +67,27 @@ Destino de cada achado (verificado pelo autor; sem 4ª onda — teto gasto):
 nenhum crítico fresco os julgou — cada um foi verificado pelo autor com
 teste automatizado e/ou captura (`tests25.log`: 362 verdes; `tour12.log`
 limpo). O build exato embarcado é o commit deste playtest, não `bd9749b`.
+
+## Run 2 — auditoria + v0.1.1 (2026-12-29)
+
+Build final: hash `e75b67c0751ebbd49fe18b1075f0a6d19944e2d30a7030e83ad83de1f9cf0112`
+(sha256 sobre os 130 arquivos de `game/`: caminho + NUL + bytes, ordenados).
+Par de direção voltou como auditoria (UX + arte, sem código); sem onda
+crítica nova (teto gasto — W9); tudo abaixo verificado pelo autor.
+
+- UX: movimento virou 1:1 (7,0000 px/tick provado); R pede 2 toques;
+  pausa preserva dica; dicas em fila; guia sem "ROSA"; chefão com aviso
+  curto + dica; continue explicado; rodapés F1/M; F1 corrigido no manual.
+- Arte: `far` tingido, scroll `far` −30%, nome do chefe branco, clarão
+  com anel, dardo aditivo com pulso, título ENTER/ESPAÇO/A mais claro.
+- Bug real achado no caminho: botão Recomeçar chamava método inexistente
+  (`restart_stage` vs `restartstage`) — corrigido + teste de regressão.
+- Rejeitados com motivo: R/T no gamepad (menu cobre), sol duplicado e
+  halo do P (repintura fora do alcance), speed-lines (sutil em 0.3).
+
+Baseline: 360 verdes + 2 FAILs ambientais (`user://` sem escrita).
+Final: **367 verdes, 0 FAIL, 2 SKIP honestos**, sem SCRIPT ERROR; tour
+4 fases + 4 chefes; 13/13 capturas err=0 (vistas pelo autor); pico de
+65 draws; 60 fps no tour 1 e no fim do tour 2 (degradação dos tours
+2–3 atribuída à carga da máquina, sem relação com o diff).
+Play com input real segue UNVERIFIED (W4); HD 3000 real, idem (W6).

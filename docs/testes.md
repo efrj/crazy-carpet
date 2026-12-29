@@ -1,6 +1,6 @@
 # Testes — Crazy Carpet
 
-Suíte headless em GDScript (`game/tests/test_runner.gd`, ~350 asserts),
+Suíte headless em GDScript (`game/tests/test_runner.gd`, 367 asserts),
 sem frameworks: cada teste é uma função que conta `passed/failed` e o
 runner sai com código 1 se algo falhar (inclui um "teste vermelho" que
 prova que falha conta como falha).
@@ -32,6 +32,10 @@ $godot = '<pasta do Godot>\Godot_v4.8-stable_win64_console.exe'
   vitória; placar zerado no continue/restart; recorde no empate;
   dicas e beats do onboarding.
 
+- Movimento: 1:1 exato (7,0 px por tick a 60 Hz), inclinação pela direção.
+- Pausa: R pede 2 toques em 1 s; botão Recomeçar tem teste de regressão.
+- Save: recorde/mudo com SKIP honesto se `user://` estiver sem escrita.
+
 ## Capturas e bench (ferramentas dev, com janela)
 
 ```powershell
@@ -40,7 +44,7 @@ $godot = '<pasta do Godot>\Godot_v4.8-stable_win64_console.exe'
 ```
 
 - `tour_capture`: piloto automático pelas 4 fases + 4 chefes com `BENCH`
-  (fps, draws, primitivas, atores, tiros) — 60 fps com ≤ 61 draws.
+  (fps, draws, primitivas, atores, tiros) — 60 fps com ≤ 65 draws.
 - `screens_capture`: título, ajuda, pausa, fim e vitória.
 - As capturas saem em `game/tests/*.png` (não commitar — mover para fora).
 

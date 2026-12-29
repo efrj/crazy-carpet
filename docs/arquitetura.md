@@ -21,7 +21,7 @@ game/
     feel.gd              perfil de game-feel (JSON): shake, hit-stop, tiers
     fade_top.gdshader    dissolve da borda superior/das juntas das faixas
   assets/art/            PNG com alfa (atores) + JPG (fundos)
-  assets/audio/          WAV 22050 Hz mono: 2 músicas, 3 stings, 8 SFX
+  assets/audio/          WAV 22050 Hz mono: 2 músicas, 3 stings, 9 SFX
   fonts/                 TTF/OTF + font_loader.gd + FONT_LICENSES.txt
   feel/feedback.json     números do game-feel (editável sem recompilar)
   tests/                 suíte headless + capturas (não embarca no export)
@@ -54,11 +54,16 @@ quando pausado.
 
 ## Colisões (camadas)
 
-| Camada | Quem está | Quem detecta |
+| Valor (camada) | Quem está | Máscara (o que detecta) |
 |---|---|---|
-| 1 (player) | herói, tiros do jogador | inimigos, tiros inimigos |
-| 2 (enemy) | inimigos, chefes, tiros inimigos | herói, tiros do jogador |
-| 4 (pickup) | medalhas P | herói |
+| 1 (player) | herói | 28: inimigos, tiros inimigos, medalhas |
+| 2 (player_shot) | tiros do jogador | 4: inimigos e chefes |
+| 4 (enemy) | inimigos, chefes | 2: tiros do jogador |
+| 8 (enemy_shot) | tiros inimigos | 1: herói |
+| 16 (pickup) | medalhas P | 1: herói |
+
+Cada lado trata a colisão no próprio `_on_area` (o tiro some e aplica
+dano; a medalha emite `collected`; o herói trata o contato direto).
 
 Tiros e explosões usam `despawn()` diferido (fora do flush da física);
 nós mortos saem do caminho imediatamente (teleporte para fora da tela).
@@ -81,5 +86,5 @@ Balancear = editar esses arquivos (ver [balanceamento](balanceamento.md)).
 - Partículas: contadas (teto ~64/explosão, vida curta, timer próprio —
   `finished` não dispara no Compatibility).
 - Teto de 60 tiros inimigos por fase (válvula silenciosa de densidade).
-- Medido: 60 fps com ≤ 61 draw calls nas cenas mais cheias (ver
+- Medido: 60 fps com ≤ 65 draw calls nas cenas mais cheias (ver
   [testes](testes.md)).

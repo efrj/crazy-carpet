@@ -50,3 +50,4 @@ Ver [testes](testes.md) para a suíte completa e as ferramentas de captura.
 | `InputMap` sem ações | Projeto aberto sem importar | Rode uma vez com `--import` |
 | Recorde zerado | `user://crazy_carpet.cfg` apagado | Normal — o jogo recria o arquivo |
 | Antivírus reclama do `.exe` | Binário não assinado | Libere exceção ou assine o binário |
+| `.exe` do Godot com 1 byte | Download incompleto/placeholder | Baixe o `.zip` oficial 4.8 e extraia os dois `.exe` |

@@ -12,11 +12,11 @@ Atores em **PNG com alfa** (fundo removido por chroma-key, teto 512 px):
 |---|---|
 | `hero.png` | Menino no tapete voador |
 | `enemy_vulture.png` / `enemy_scarab.png` / `enemy_genie.png` / `enemy_parrot.png` / `enemy_automaton.png` | Os 5 inimigos |
-| `boss_witch.png` / `boss_snake.png` / `boss_snake.png` | Bruxa, serpente |
+| `boss_witch.png` / `boss_snake.png` | Bruxa, serpente |
 | `boss_skull.png` / `boss_lips.png` | Caveira, beijo cósmico |
 | `pickup_p.png` | Medalha P |
 
-Fundos em **JPG opaco** (8 arquivos, ~1 MB total):
+Fundos em **JPG opaco** (8 arquivos, ~2,3 MB total):
 
 | Fase | Distante (`far`, tela cheia, scroll lento) | Perto (`near`, faixa 1536×512, scroll rápido) |
 |---|---|---|
@@ -35,6 +35,8 @@ Fundos em **JPG opaco** (8 arquivos, ~1 MB total):
   28%) para fundir com a camada distante, e as bordas laterais têm
   **crossfade com sobreposição** para esconder a junta do espelho.
 - Scroll trava na chegada do chefão (`scroll_locked`).
+- A camada `far` leva um tingimento atmosférico (`Color(0.88, 0.86, 0.92)`)
+  para unificar o fundo painterly com os atores cartoon.
 
 ## Efeitos procedurais (sem PNG)
 

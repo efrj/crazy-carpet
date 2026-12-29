@@ -95,3 +95,55 @@ dispensadas pelo próprio modo (ver Waivers). Sem limite de tempo declarado.
   **magenta** (F1/F2) / **ciano** (F3/F4) com núcleo branco + contorno escuro (forma, não só cor).
 - **Fontes (a confirmar no espécime)**: display almendra-bold, corpo alegreya-sans,
   números jetbrainsmono-bold (só placar/contadores).
+
+## Run 2 — reverificação em nova sessão (2026-12-29)
+
+Pedido repetido com o jogo já pronto, commitado e com push em dia
+(`main` sincronizada com `origin/main`). Escopo desta run: verificar o
+jogo contra o brief, corrigir gaps reais, atualizar docs/release-log,
+depois `git add` + commits + `git push`.
+
+Setup desta run (antes de todos/crianças/código):
+- Lidos: `direction.md`, `playtest.md`, `README.md`, `game/project.godot`,
+  `docs/*.md` (9), `release-log/*`, `game/tests/test_runner.gd` (parcial),
+  `game/scripts/player.gd`, `game/feel/feedback.json`, `game/export_presets.cfg`.
+- Índice `gamedev-skills` lido por inteiro (154 linhas, pacote no disco);
+  fontes já vendidas em `game/fonts/` (OFL) — sem mudanças de fonte.
+- Máquina: Windows 11, CPU Intel Family 6 Model 142 (Kaby Lake); Godot
+  nomeado `Godot_v4.8-stable_win64.exe` está QUEBRADO (1 byte!) — o binário
+  real (159 MB + console 205 KB) veio do `.zip` ao lado, extraído para o
+  temp da sessão (tentativa única de "instalação").
+
+Probes desta run:
+- Spawn de subagentes + geração de imagens: PASS (ferramentas disponíveis).
+- Dirigir a engine: CONDICIONAL — rodar o Godot no shell sandboxado
+  derruba o próprio shell (STATUS_DLL_INIT_FAILED, 2 ocorrências);
+  versão/import/testes/capturas só via execução escalada (W8).
+- Download de asset: BANIDO (sandbox bloqueia rede direta; SSH negado
+  nesta sessão) — dispensado sem tentativa, sourcing só do repo (W2 mantido).
+- Tempo declarado cobre o orçamento: PASS (sem limite declarado).
+
+Modo: SMALL (mantido — download banido). Entregáveis do modo já existem;
+esta run verifica cada um. Direção: o par UX/onboarding + arte da run 1
+está registrado acima; nesta run o par volta como AUDITORIA do jogo
+prontos (achados ranqueados, sem código). Ondas críticas: teto de 3 já
+gasto na run 1 — esta run não abre onda nova; edits em `game/` (se
+houver) serão verificados pelo autor (testes + capturas) sob W9.
+
+Waivers novos:
+- **W8 — engine só via execução escalada**: cada rodada Godot
+  (versão/import/testes/capturas) precisa de aprovação do usuário para
+  rodar fora do sandbox; ver seção Waivers da run 1 para W1–W7.
+- **W9 — sem onda crítica nova**: teto de 3 ondas gasto na run 1; gaps
+  desta run corrigidos com verificação do autor (suíte headless +
+  capturas com janela) e registrados aqui e no `playtest.md`.
+
+## Decisões pós-auditoria (run 2)
+
+- Movimento 1:1 imediato (troca M1 aceita: padrão shmup, custo zero).
+- Restart com 2 toques (M4) em vez de tirar o atalho; ajuda F1 corrigida
+  na doc, não no código (M3); sem R/T no gamepad (M5 rejeitado: menu cobre).
+- Visuais de baixo custo aceitos (A2/A3/A4/A6/A8/A10); repinturas
+  recusadas (A1/A7) ou aceitas como sutis (A5); 2D cartoon mantido.
+- Testes ganham SKIP honesto sem escrita em `user://`; capturas com
+  caminho temporário absoluto (revertido após uso); versão 0.1.1.

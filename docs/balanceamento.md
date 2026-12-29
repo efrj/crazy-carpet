@@ -8,6 +8,7 @@ Todos os números abaixo vivem em `enemy_defs.gd`, `stage_defs.gd`,
 
 - Tiro do jogador: 3 de dano a cada 0,16 s (18,75 DPS/via), até 3 vias.
 - Tiros inimigos: 180–340 px/s contra herói a 420 px/s (dá para desviar).
+- Movimento 1:1, sem inércia: posição += direção × 420 px/s a cada frame físico.
 - Herói: hitbox de 14 px (generosa ante o sprite), 3 corações/vida,
   3 vidas/run, 1,5 s de invencibilidade por dano (2 s no respawn,
   1 s ao trocar de fase), 5 continues por run (placar volta ao início

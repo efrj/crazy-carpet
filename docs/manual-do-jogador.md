@@ -50,4 +50,4 @@ meio-esquerda da tela — há mais espaço para fugir em todas as direções.
 - Tiros inimigos têm contorno escuro — se algo colorido com borda escura vem
   na sua direção, desvie.
 - Após levar dano você pisca (invencível por 1,5 s): use para reposicionar.
-- M (mudo), F1 (ajuda) e Esc (pausa) funcionam a qualquer momento.
+- M (mudo) funciona a qualquer momento; F1 abre a ajuda no título ou na pausa; Esc pausa o jogo.

@@ -29,7 +29,7 @@ otimizado para rodar desde um **Intel Core i3 de 2ª geração**.
 | Pausa | Esc | Start |
 | Ajuda | F1 | Select |
 | Mudo | M | — |
-| Recomeçar fase (na pausa) | R | Menu da pausa |
+| Recomeçar fase | R 2x seguidas ou botão Recomeçar | Botões da pausa |
 | Voltar ao título (na pausa) | T | Menu da pausa |
 
 Sobreviva à fase, pegue medalhas **P** para fortalecer o tiro (até 3 vias),
