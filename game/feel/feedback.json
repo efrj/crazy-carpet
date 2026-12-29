@@ -1,0 +1,14 @@
+{
+  "_nota": "Perfil central de game-feel. Nenhuma constante de intensidade/tempo espalhada nos scripts.",
+  "tiers": {
+    "shot": { "shake": 0.0, "stop": 0.0, "flash": 0.0 },
+    "kill_small": { "shake": 0.15, "stop": 0.045, "particles": 16, "flash": 0.08 },
+    "kill_big": { "shake": 0.3, "stop": 0.06, "particles": 28, "flash": 0.1 },
+    "player_hit": { "shake": 0.45, "stop": 0.09, "particles": 24, "flash": 0.12 },
+    "boss_die": { "shake": 0.7, "stop": 0.12, "particles": 40, "flash": 0.15 },
+    "pickup": { "shake": 0.0, "stop": 0.0, "particles": 10, "flash": 0.0 }
+  },
+  "camera": { "max_offset": 10.0, "decay_per_s": 1.5 },
+  "player": { "invuln_s": 1.5, "respawn_invuln_s": 2.0 },
+  "boss": { "telegraph_s": 0.6, "damage_flash_s": 0.08 }
+}

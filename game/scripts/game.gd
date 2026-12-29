@@ -1,0 +1,356 @@
+extends Node
+## Crazy Carpet: estados, pontuação, vidas, fases, chefes e salvamento do recorde.
+
+signal score_changed(score: int)
+signal hp_changed(hp: int, lives: int)
+signal power_changed(power: int)
+signal stage_changed(index: int, name: String)
+signal boss_show(boss_name: String, hp: int, max_hp: int)
+signal boss_hp_changed(hp: int, max_hp: int)
+signal boss_hide()
+signal banner_asked(text: String, sub: String)
+signal hint_asked(text: String)
+signal hint_hidden()
+signal run_ended(win: bool, score: int, best: int)
+
+const Player := preload("res://scripts/player.gd")
+const Enemy := preload("res://scripts/enemy.gd")
+const Boss := preload("res://scripts/boss.gd")
+const Shot := preload("res://scripts/shot.gd")
+const Pickup := preload("res://scripts/pickup.gd")
+const Stage := preload("res://scripts/stage.gd")
+const Feel := preload("res://scripts/feel.gd")
+const Bank := preload("res://scripts/audio_bank.gd")
+const Hud := preload("res://scripts/hud.gd")
+const EnemyDefs := preload("res://scripts/enemy_defs.gd")
+const StageDefs := preload("res://scripts/stage_defs.gd")
+const Explosion := preload("res://scripts/explosion.gd")
+
+const VERSION: String = "0.1.0"
+const SAVE_PATH: String = "user://crazy_carpet.cfg"
+const START_LIVES: int = 3
+const KILLS_PER_DROP: int = 6
+const MAX_ENEMY_SHOTS: int = 60
+const MAX_PLAYER_SHOTS: int = 24
+
+enum State { TITLE, PLAY, BOSS_WARN, BOSS, STAGE_CLEAR, GAME_OVER, WIN }
+
+var state: int = State.TITLE
+var score: int = 0
+var lives: int = START_LIVES
+var best: int = 0
+var stage_index: int = 0
+
+var feel: Node
+var bank: Node
+var hud: CanvasLayer
+var player: Area2D
+
+var _world: Node2D
+var _actors: Node2D
+var _stage: Node2D
+var _boss: Area2D
+var _kills: int = 0
+var _phase_timer: float = 0.0
+var _paused: bool = false
+
+
+func _ready() -> void:
+	_load_best()
+	var camera := Camera2D.new()
+	camera.position = Vector2(640, 360)
+	camera.enabled = true
+	add_child(camera)
+	_world = Node2D.new()
+	_world.name = "World"
+	add_child(_world)
+	_actors = Node2D.new()
+	_actors.name = "Actors"
+	_world.add_child(_actors)
+	feel = Feel.new()
+	add_child(feel)
+	feel.setup(camera)
+	bank = Bank.new()
+	add_child(bank)
+	hud = Hud.new()
+	add_child(hud)
+	hud.setup(self)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT and (state == State.PLAY or state == State.BOSS or state == State.BOSS_WARN):
+		set_paused(true)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and (state == State.PLAY or state == State.BOSS or state == State.BOSS_WARN):
+		set_paused(not _paused)
+
+
+func set_paused(value: bool) -> void:
+	if _paused == value:
+		return
+	_paused = value
+	if value:
+		feel.reset()
+	get_tree().paused = value
+	hud.set_pause_visible(value)
+
+
+func is_paused() -> bool:
+	return _paused
+
+
+# ---------- fluxo ----------
+
+func start_run() -> void:
+	score = 0
+	lives = START_LIVES
+	stage_index = 0
+	_start_stage(0)
+
+
+func continue_run() -> void:
+	lives = START_LIVES
+	_start_stage(stage_index)
+
+
+func _start_stage(i: int) -> void:
+	stage_index = i
+	_clear_field()
+	_stage = Stage.new()
+	_world.add_child(_stage)
+	_world.move_child(_stage, 0)
+	_stage.setup(i, self)
+	player = Player.new()
+	_world.add_child(player)
+	player.setup(self, Vector2(220, 360))
+	player.died.connect(_on_player_died)
+	player.damaged.connect(func(hp_value: int) -> void: hp_changed.emit(hp_value, lives))
+	_kills = 0
+	state = State.PLAY
+	_stage.active = true
+	bank.play_music("main")
+	stage_changed.emit(i, String(StageDefs.STAGES[i]["name"]))
+	score_changed.emit(score)
+	hp_changed.emit(player.hp, lives)
+	power_changed.emit(player.power)
+	banner_asked.emit(String(StageDefs.STAGES[i]["name"]), "Desvie dos tiros!")
+
+
+func _process(delta: float) -> void:
+	if state == State.PLAY and is_instance_valid(_stage) and _stage.is_time_done() and _boss == null:
+		_begin_boss_warn()
+	elif state == State.BOSS_WARN or state == State.STAGE_CLEAR:
+		_phase_timer -= delta
+		if _phase_timer <= 0.0:
+			if state == State.BOSS_WARN:
+				_spawn_boss()
+			else:
+				_advance_stage()
+
+
+func _begin_boss_warn() -> void:
+	state = State.BOSS_WARN
+	_stage.scroll_locked = true
+	_phase_timer = 2.5
+	var boss_id: String = String(StageDefs.STAGES[stage_index]["boss"])
+	bank.play_sfx("warning")
+	bank.play_music("boss")
+	banner_asked.emit("CHEFÃO: " + String(EnemyDefs.BOSSES[boss_id]["name"]), "Prepare-se!")
+
+
+func _spawn_boss() -> void:
+	state = State.BOSS
+	var boss_id: String = String(StageDefs.STAGES[stage_index]["boss"])
+	_boss = Boss.new()
+	_world.add_child(_boss)
+	_boss.setup(boss_id, self, String(StageDefs.STAGES[stage_index]["shot_color"]))
+	_boss.died_boss.connect(_on_boss_died)
+	_boss.hp_changed.connect(func(hp_value: int, max_hp: int) -> void: boss_hp_changed.emit(hp_value, max_hp))
+	boss_show.emit(String(EnemyDefs.BOSSES[boss_id]["name"]), _boss.hp, _boss.max_hp)
+
+
+func _on_boss_died(boss: Area2D) -> void:
+	var tier: Dictionary = feel.tier("boss_die")
+	score += int(EnemyDefs.BOSSES[boss.boss_id]["score"])
+	score_changed.emit(score)
+	Explosion.spawn(_world, boss.global_position, Color("ffe45c"), int(tier["particles"]), 420.0)
+	feel.trauma(float(tier["shake"]))
+	feel.hit_stop(float(tier["stop"]))
+	bank.play_sfx("boss_die")
+	boss.despawn()
+	_boss = null
+	boss_hide.emit()
+	_clear_shots()
+	if stage_index >= 3:
+		_win_run()
+	else:
+		state = State.STAGE_CLEAR
+		_phase_timer = 3.0
+		var bonus: int = 1000 * (stage_index + 1)
+		score += bonus
+		score_changed.emit(score)
+		banner_asked.emit("FASE LIMPA!", "Bônus +%d" % bonus)
+
+
+func _advance_stage() -> void:
+	_start_stage(stage_index + 1)
+
+
+func _on_player_died() -> void:
+	var pos: Vector2 = player.global_position
+	Explosion.spawn(_world, pos, Color("ff6b5c"), 28, 340.0)
+	player.despawn()
+	player = null
+	lives -= 1
+	hp_changed.emit(0, lives)
+	if lives > 0:
+		await get_tree().create_timer(1.5).timeout
+		if state == State.GAME_OVER or state == State.WIN:
+			return
+		player = Player.new()
+		_world.add_child(player)
+		player.setup(self, Vector2(220, 360))
+		player.power = 1
+		player.invuln = float(feel.profile["player"]["respawn_invuln_s"])
+		player.died.connect(_on_player_died)
+		player.damaged.connect(func(hp_value: int) -> void: hp_changed.emit(hp_value, lives))
+		hp_changed.emit(player.hp, lives)
+		power_changed.emit(player.power)
+	else:
+		_game_over()
+
+
+func _game_over() -> void:
+	state = State.GAME_OVER
+	bank.stop_music()
+	_save_best()
+	run_ended.emit(false, score, best)
+
+
+func _win_run() -> void:
+	state = State.WIN
+	bank.play_sting()
+	_save_best()
+	run_ended.emit(true, score, best)
+
+
+# ---------- API dos atores ----------
+
+func spawn_player_shot(pos: Vector2, vel: Vector2) -> void:
+	if get_tree().get_nodes_in_group("player_shot").size() >= MAX_PLAYER_SHOTS:
+		return
+	var shot: Area2D = Shot.new()
+	shot.add_to_group("player_shot")
+	_actors.add_child(shot)
+	shot.setup(pos, vel, false)
+
+
+func spawn_enemy_shot(from: Vector2, vel: Vector2, kind: String, shot_gravity: float = 0.0, homing: float = 0.0) -> void:
+	if get_tree().get_nodes_in_group("enemy_shot").size() >= MAX_ENEMY_SHOTS:
+		return
+	var shot: Area2D = Shot.new()
+	shot.add_to_group("enemy_shot")
+	_actors.add_child(shot)
+	shot.setup(from, vel, true, kind)
+	shot.shot_gravity = shot_gravity
+	shot.homing = homing
+	shot._target = player
+
+
+func spawn_enemy(type: String, pos: Vector2) -> Area2D:
+	var enemy: Area2D = Enemy.new()
+	_actors.add_child(enemy)
+	enemy.setup(type, pos, self, String(StageDefs.STAGES[stage_index]["shot_color"]))
+	return enemy
+
+
+func count_enemies() -> int:
+	return get_tree().get_nodes_in_group("enemy").size()
+
+
+func player_position() -> Vector2:
+	if is_instance_valid(player):
+		return player.global_position
+	return Vector2(220, 360)
+
+
+func on_enemy_damaged(_at_pos: Vector2) -> void:
+	pass
+
+
+func on_enemy_killed(enemy: Area2D) -> void:
+	var def: Dictionary = EnemyDefs.ENEMIES[enemy.type]
+	var tier: Dictionary = feel.tier(String(def["tier"]))
+	score += int(def["score"])
+	score_changed.emit(score)
+	Explosion.spawn(_world, enemy.global_position, Color("ffb35c"), int(tier["particles"]))
+	feel.trauma(float(tier["shake"]))
+	feel.hit_stop(float(tier["stop"]))
+	bank.play_sfx("enemy_die")
+	_kills += 1
+	if _kills % KILLS_PER_DROP == 0 and player:
+		spawn_pickup(enemy.global_position)
+	enemy.despawn()
+
+
+func on_player_hit(pos: Vector2) -> void:
+	var tier: Dictionary = feel.tier("player_hit")
+	Explosion.spawn(_world, pos, Color("ff6b5c"), int(tier["particles"]))
+	feel.trauma(float(tier["shake"]))
+	feel.hit_stop(float(tier["stop"]))
+	bank.play_sfx("player_hit")
+	if player:
+		power_changed.emit(player.power)
+
+
+func spawn_pickup(pos: Vector2) -> void:
+	_spawn_pickup.call_deferred(pos)
+
+
+func _spawn_pickup(pos: Vector2) -> void:
+	var pickup: Area2D = Pickup.new()
+	_actors.add_child(pickup)
+	pickup.setup(pos, player)
+	pickup.collected.connect(_on_pickup)
+
+
+func _on_pickup(_pickup: Area2D) -> void:
+	if not player:
+		return
+	var leveled: bool = player.power < 3
+	player.power = mini(3, player.power + 1)
+	score += 50
+	score_changed.emit(score)
+	power_changed.emit(player.power)
+	bank.play_sfx("powerup" if leveled else "pickup")
+	var tier: Dictionary = feel.tier("pickup")
+	Explosion.spawn(_world, player.global_position, Color("f5b301"), int(tier["particles"]), 160.0)
+
+
+func _clear_field() -> void:
+	for node: Node in _actors.get_children():
+		node.queue_free()
+	_boss = null
+	_clear_shots()
+
+
+func _clear_shots() -> void:
+	for node: Node in get_tree().get_nodes_in_group("enemy_shot"):
+		node.despawn()
+
+
+func _load_best() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		best = int(cfg.get_value("game", "best", 0))
+
+
+func _save_best() -> void:
+	if score > best:
+		best = score
+	var cfg := ConfigFile.new()
+	cfg.set_value("game", "best", best)
+	cfg.save(SAVE_PATH)

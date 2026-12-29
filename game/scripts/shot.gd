@@ -1,0 +1,96 @@
+extends Area2D
+## Projétil do jogador (dardo amarelo) ou do inimigo (orbe magenta/ciano).
+## Texturas procedurais compartilhadas (GradientTexture2D radial).
+
+static var _tex_cache: Dictionary = {}
+
+var velocity: Vector2 = Vector2(900, 0)
+var hostile: bool = false
+var damage: int = 1
+var shot_gravity: float = 0.0
+var homing: float = 0.0
+var life: float = 4.0
+var _target: Node2D
+
+
+static func dart_texture() -> Texture2D:
+	return _orb(Color(1, 1, 1), Color("ffe45c"), 44, 18)
+
+
+static func orb_texture(kind: String) -> Texture2D:
+	if kind == "cyan":
+		return _orb(Color(1, 1, 1), Color("7df9ff"), 40, 40)
+	return _orb(Color(1, 1, 1), Color("ff4fd8"), 40, 40)
+
+
+static func _orb(core: Color, mid: Color, w: int, h: int) -> Texture2D:
+	var key: String = "%s_%d_%d" % [mid.to_html(), w, h]
+	if _tex_cache.has(key):
+		return _tex_cache[key]
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	grad.colors = PackedColorArray([core, mid, Color(mid.r, mid.g, mid.b, 0.0)])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.width = w
+	tex.height = h
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	_tex_cache[key] = tex
+	return tex
+
+
+func setup(pos: Vector2, vel: Vector2, is_hostile: bool, kind: String = "dart", dmg: int = 1) -> void:
+	position = pos
+	velocity = vel
+	hostile = is_hostile
+	damage = dmg
+	var sprite := Sprite2D.new()
+	if hostile:
+		collision_layer = 8
+		collision_mask = 1
+		sprite.texture = orb_texture(kind)
+		var shape := CollisionShape2D.new()
+		var circle := CircleShape2D.new()
+		circle.radius = 9.0
+		shape.shape = circle
+		add_child(shape)
+	else:
+		collision_layer = 2
+		collision_mask = 4
+		sprite.texture = dart_texture()
+		var shape := CollisionShape2D.new()
+		var circle := CircleShape2D.new()
+		circle.radius = 10.0
+		shape.shape = circle
+		add_child(shape)
+	add_child(sprite)
+	area_entered.connect(_on_area)
+
+
+func _process(delta: float) -> void:
+	if shot_gravity != 0.0:
+		velocity.y += shot_gravity * delta
+	if homing > 0.0 and is_instance_valid(_target):
+		var want: Vector2 = (_target.global_position - global_position).normalized() * velocity.length()
+		velocity = velocity.lerp(want, clampf(homing * delta, 0.0, 1.0))
+	position += velocity * delta
+	life -= delta
+	if life <= 0.0 or position.x < -80.0 or position.x > 1420.0 or position.y < -80.0 or position.y > 800.0:
+		queue_free()
+
+
+func despawn() -> void:
+	set_deferred("monitoring", false)
+	set_deferred("monitorable", false)
+	call_deferred("queue_free")
+
+
+func _on_area(area: Area2D) -> void:
+	if hostile and area.is_in_group("player"):
+		area.take_hit(self)
+		despawn()
+	elif not hostile and area.is_in_group("enemy"):
+		area.take_damage(damage, global_position)
+		despawn()

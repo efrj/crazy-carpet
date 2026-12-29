@@ -4,10 +4,15 @@ extends SceneTree
 
 const Fonts := preload("res://fonts/font_loader.gd")
 const Bank := preload("res://scripts/audio_bank.gd")
+const Boss := preload("res://scripts/boss.gd")
+const Feel := preload("res://scripts/feel.gd")
+const EnemyDefs := preload("res://scripts/enemy_defs.gd")
+const StageDefs := preload("res://scripts/stage_defs.gd")
 
 var passed: int = 0
 var failed: int = 0
 var _audio_done: bool = false
+var _gameplay_done: bool = false
 
 const EXPECTED_ACTIONS: Array[String] = [
 	"move_left", "move_right", "move_up", "move_down",
@@ -24,6 +29,8 @@ func _initialize() -> void:
 		"test_fonts_load",
 		"test_fonts_packaging",
 		"test_art_assets",
+		"test_design_tables",
+		"test_feel_profile",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -33,6 +40,10 @@ func _initialize() -> void:
 	if not _audio_done:
 		failed += 1
 		push_error("FAIL audio_bank: nao terminou (runtime error?)")
+	await _test_gameplay()
+	if not _gameplay_done:
+		failed += 1
+		push_error("FAIL gameplay: nao terminou (runtime error?)")
 	print("Results: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -166,3 +177,76 @@ func _test_audio_bank() -> void:
 	root.remove_child(bank)
 	bank.free()
 	_audio_done = true
+
+
+func test_design_tables() -> bool:
+	assert_eq(StageDefs.STAGES.size(), 4, "four_stages")
+	for st: Dictionary in StageDefs.STAGES:
+		assert_true(EnemyDefs.BOSSES.has(String(st["boss"])), "boss_exists:" + String(st["boss"]))
+		assert_true(String(st["shot_color"]) == "magenta" or String(st["shot_color"]) == "cyan", "shot_color")
+		var last_t: float = -1.0
+		for e: Array in st["timeline"]:
+			assert_true(EnemyDefs.ENEMIES.has(String(e[1])), "enemy_exists:" + String(e[1]))
+			assert_true(float(e[0]) >= last_t, "timeline_sorted")
+			last_t = float(e[0])
+	for id: String in EnemyDefs.BOSSES:
+		var ttk: float = float(EnemyDefs.BOSSES[id]["hp"]) / (3.0 / 0.16)
+		assert_true(ttk > 4.0 and ttk < 15.0, "boss_ttk:" + id)
+	return true
+
+
+func test_feel_profile() -> bool:
+	var feel: Node = Feel.new()
+	var profile: Dictionary = feel._load_profile()
+	feel.free()
+	assert_true(profile.has("tiers"), "feel_tiers")
+	for id: String in EnemyDefs.ENEMIES:
+		assert_true((profile["tiers"] as Dictionary).has(String(EnemyDefs.ENEMIES[id]["tier"])), "tier_enemy:" + id)
+	for id: String in EnemyDefs.BOSSES:
+		assert_true((profile["tiers"] as Dictionary).has(String(EnemyDefs.BOSSES[id]["tier"])), "tier_boss:" + id)
+	assert_true((profile["tiers"] as Dictionary).has("player_hit"), "tier_player_hit")
+	assert_true((profile["tiers"] as Dictionary).has("pickup"), "tier_pickup")
+	return true
+
+
+func _test_gameplay() -> void:
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	var game: Node = scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	game.start_run()
+	await process_frame
+	assert_eq(game.state, 1, "run_starts_play")
+	var x0: float = game.player.position.x
+	Input.action_press("move_right")
+	for i in 30:
+		await physics_frame
+	Input.action_release("move_right")
+	assert_true(game.player.position.x > x0 + 50.0, "player_moves_right")
+	for i in 30:
+		await process_frame
+	assert_true(get_nodes_in_group("player_shot").size() > 0, "auto_fire")
+	var enemy: Area2D = game.spawn_enemy("vulture", game.player.global_position + Vector2(300, 0))
+	var hp0: int = enemy.hp
+	for i in 120:
+		await process_frame
+	assert_true(not is_instance_valid(enemy) or enemy.hp < hp0, "shots_kill")
+	game.player.power = 1
+	game.spawn_pickup(game.player.global_position)
+	for i in 30:
+		await process_frame
+	assert_eq(game.player.power, 2, "pickup_powers")
+	var boss: Area2D = Boss.new()
+	game.get_node("World").add_child(boss)
+	var boss_dead: Array = [false]
+	boss.setup("witch", game, "magenta")
+	boss.died_boss.connect(func(_b: Area2D) -> void: boss_dead[0] = true)
+	boss.died_boss.connect(game._on_boss_died)
+	for i in 200:
+		boss.take_damage(1, boss.global_position)
+	assert_true(bool(boss_dead[0]), "boss_dies")
+	assert_eq(game.state, 4, "stage_clear_state")
+	root.remove_child(game)
+	game.free()
+	_gameplay_done = true
