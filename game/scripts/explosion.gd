@@ -59,5 +59,5 @@ static func spawn(parent: Node, pos: Vector2, color: Color, count: int, speed: f
 	tween.set_parallel(true)
 	tween.tween_property(flash, "scale", Vector2(5.0, 5.0), 0.25)
 	tween.tween_property(flash, "modulate:a", 0.0, 0.25)
-	parts.finished.connect(root.queue_free)
+	root.get_tree().create_timer(1.5).timeout.connect(root.queue_free)
 	return root

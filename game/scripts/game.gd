@@ -151,14 +151,14 @@ func start_run() -> void:
 	_death_tip = false
 	screens.hide_all()
 	hud.set_hud_visible(true)
-	_startstage(0)
+	start_stage(0)
 
 
 func restartstage() -> void:
 	set_paused(false)
 	screens.hide_all()
 	hud.set_hud_visible(true)
-	_startstage(stage_index)
+	start_stage(stage_index)
 
 
 func to_title() -> void:
@@ -180,12 +180,18 @@ func to_title() -> void:
 
 func continue_run() -> void:
 	lives = START_LIVES
-	_startstage(stage_index)
+	start_stage(stage_index)
 
 
-func _startstage(i: int) -> void:
+func start_stage(i: int) -> void:
 	stage_index = i
 	_clear_field()
+	if is_instance_valid(stage):
+		stage.active = false
+		stage.queue_free()
+	if is_instance_valid(player):
+		player.queue_free()
+		player = null
 	stage = Stage.new()
 	_world.add_child(stage)
 	_world.move_child(stage, 0)
@@ -199,6 +205,7 @@ func _startstage(i: int) -> void:
 	_p_spawned = false
 	_p_collected = false
 	guide_beat = -1 if i == 0 else 99
+	boss_hide.emit()
 	hint_hidden.emit()
 	state = State.PLAY
 	stage.active = true
@@ -311,7 +318,7 @@ func _on_boss_died(boss: Area2D) -> void:
 
 
 func _advancestage() -> void:
-	_startstage(stage_index + 1)
+	start_stage(stage_index + 1)
 
 
 func _on_player_died() -> void:
@@ -459,6 +466,8 @@ func _on_pickup(_pickup: Area2D) -> void:
 func _clear_field() -> void:
 	for node: Node in _actors.get_children():
 		node.queue_free()
+	if is_instance_valid(_boss):
+		_boss.queue_free()
 	_boss = null
 	_clear_shots()
 

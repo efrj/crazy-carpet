@@ -110,6 +110,11 @@ func _test_screens() -> void:
 	await process_frame
 	assert_eq(game.state, 1, "win_restarts")
 	assert_eq(game.score, 0, "win_fresh_score")
+	game.start_stage(1)
+	await process_frame
+	await process_frame
+	assert_eq(get_nodes_in_group("player").size(), 1, "single_player_after_switch")
+	assert_eq(get_nodes_in_group("stage").size(), 1, "single_stage_after_switch")
 	root.remove_child(game)
 	game.free()
 	var game2: Node = scene.instantiate()

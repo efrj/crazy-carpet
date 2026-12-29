@@ -18,6 +18,7 @@ var _near_w: float = 1536.0
 
 
 func setup(stage_index: int, game: Node) -> void:
+	add_to_group("stage")
 	index = stage_index
 	_game = game
 	_def = Defs.STAGES[index]

@@ -15,6 +15,8 @@ var _fire_cd: float = 1.0
 var _diving: bool = false
 var _dive_dir: Vector2 = Vector2.LEFT
 var _phase: float = 0.0
+var _hops: int = 0
+var _leaving: bool = false
 var _sprite: Sprite2D
 
 
@@ -90,6 +92,9 @@ func _process(delta: float) -> void:
 			else:
 				position.x -= float(_def["speed"]) * delta
 		"teleport":
+			if _leaving:
+				position.x -= 420.0 * delta
+				return
 			_phase += delta
 			if _phase < 2.2:
 				position.x -= float(_def["speed"]) * 0.4 * delta
@@ -97,6 +102,11 @@ func _process(delta: float) -> void:
 			elif _phase < 2.5:
 				_sprite.modulate.a = 1.0 - (_phase - 2.2) / 0.3
 			elif _phase < 2.6:
+				_hops += 1
+				if _hops >= 3:
+					_leaving = true
+					_sprite.modulate.a = 1.0
+					return
 				position = Vector2(randf_range(800, 1250), randf_range(120, 620))
 				_base_y = position.y
 				_sprite.modulate.a = 0.0
