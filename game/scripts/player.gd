@@ -5,8 +5,6 @@ signal died
 signal damaged(hp: int)
 
 const SPEED: float = 420.0
-const ACCEL: float = 2600.0
-const DECEL: float = 3200.0
 const FIRE_INTERVAL: float = 0.16
 const MIN_X: float = 40.0
 const MAX_X: float = 900.0
@@ -18,7 +16,6 @@ var power: int = 1
 var hp: int = 3
 var invuln: float = 0.0
 
-var _vel: Vector2 = Vector2.ZERO
 var _fire_cd: float = 0.0
 var _bob: float = 0.0
 var _game: Node
@@ -47,14 +44,10 @@ func setup(game: Node, pos: Vector2) -> void:
 
 func _physics_process(delta: float) -> void:
 	var wish: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	if wish.length() > 0.05:
-		_vel = _vel.move_toward(wish * SPEED, ACCEL * delta)
-	else:
-		_vel = _vel.move_toward(Vector2.ZERO, DECEL * delta)
-	position += _vel * delta
+	position += wish * SPEED * delta
 	position.x = clampf(position.x, MIN_X, MAX_X)
 	position.y = clampf(position.y, MIN_Y, MAX_Y)
-	rotation = _vel.y / SPEED * 0.2
+	rotation = wish.y * 0.2
 
 
 func _process(delta: float) -> void:
