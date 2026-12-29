@@ -1,0 +1,17 @@
+# Godot — gerado localmente, nunca commitar
+.godot/
+game/.godot/
+
+# Builds exportados localmente (binários nunca entram no repo)
+/builds/
+game/builds/
+*.pck
+*.zip
+
+# Logs de execução local
+*.log
+game/*.log
+
+# SO
+Thumbs.db
+.DS_Store
