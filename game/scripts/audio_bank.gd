@@ -25,11 +25,13 @@ const SFX_STREAMS: Dictionary = {
 	"boss_die": preload("res://assets/audio/sfx_boss_die.wav"),
 	"ui_confirm": preload("res://assets/audio/sfx_ui_confirm.wav"),
 	"warning": preload("res://assets/audio/sfx_warning.wav"),
+	"enemy_shoot": preload("res://assets/audio/sfx_enemy_shoot.wav"),
 }
 ## Intervalo mínimo (s) entre dois toques do mesmo SFX: evita rajadas sincronizadas.
 const SFX_COOLDOWN: Dictionary = {
 	"shoot": 0.06, "enemy_die": 0.05, "player_hit": 0.2, "pickup": 0.08,
 	"powerup": 0.2, "boss_die": 0.5, "ui_confirm": 0.05, "warning": 0.4,
+	"enemy_shoot": 0.09,
 }
 
 var current_music: String = ""

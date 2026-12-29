@@ -6,6 +6,7 @@ const FadeTop := preload("res://scripts/fade_top.gdshader")
 
 var _game: Node
 var _title: Control
+var _title_center: Control
 var _help: Control
 var _end: Control
 var _last_win: bool = false
@@ -31,6 +32,7 @@ func show_title() -> void:
 	_title.visible = true
 	_help.visible = false
 	_end.visible = false
+	_title_center.visible = true
 	_best_label.text = "Recorde: %d" % _game.best
 	_title.get_node("Center/Box/Buttons/Play").grab_focus()
 
@@ -44,6 +46,8 @@ func hide_all() -> void:
 func toggle_help() -> void:
 	_game.bank.play_sfx("ui_confirm")
 	_help.visible = not _help.visible
+	if _title.visible:
+		_title_center.visible = not _help.visible
 	if _help.visible:
 		_help.get_node("Center/Panel/Box/Row/Close").grab_focus()
 
@@ -57,11 +61,15 @@ func show_end(win: bool, score: int, best: int, stage_index: int) -> void:
 		_end_title.text = "VOCÊ VENCEU!"
 		_end_info.text = "As 4 fases limpas! Placar: %07d" % score
 		_end_primary.text = "Jogar de novo"
-	else:
+	elif _game.continues_left > 0:
 		_end_title.text = "FIM DE JOGO"
 		_end_info.text = "Fase %d — Placar: %07d" % [stage_index + 1, score]
-		_end_primary.text = "Continuar na fase %d" % [stage_index + 1]
-	_end_record.visible = score >= best and score > 0
+		_end_primary.text = "Continuar (%d restantes)" % _game.continues_left
+	else:
+		_end_title.text = "FIM DE JOGO"
+		_end_info.text = "Sem continues! Fase %d — Placar: %07d" % [stage_index + 1, score]
+		_end_primary.text = "Voltar ao título"
+	_end_record.visible = _game._last_record and score > 0
 	_end_primary.grab_focus()
 
 
@@ -144,6 +152,7 @@ func _build_title() -> void:
 	center.name = "Center"
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_title.add_child(center)
+	_title_center = center
 	var box := VBoxContainer.new()
 	box.name = "Box"
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -214,6 +223,7 @@ func _build_help() -> void:
 		"Desvie dos tiros coloridos; chefão no fim de cada fase",
 		"Pausa: ESC   •   Ajuda: F1   •   Mudo: M",
 		"Na pausa: R recomeça a fase, T volta ao título",
+		"Corações = vida atual • ×N = vidas • 5 continues por run",
 	]:
 		box.add_child(_label(line, Fonts.BODY_ID, 24, Color("fff7e6")))
 	var close := _button("Fechar")
@@ -270,4 +280,4 @@ func _on_end_primary() -> void:
 	if _last_win:
 		_game.start_run()
 	else:
-		_game.continue_run()
+		_game.confirm_continue()

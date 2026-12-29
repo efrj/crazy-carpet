@@ -14,7 +14,7 @@ var _target: Node2D
 
 
 static func dart_texture() -> Texture2D:
-	return _orb(Color(1, 1, 1), Color("ffe45c"), 44, 18)
+	return _orb(Color(1, 1, 1), Color("ffd21f"), 56, 22, 0.55, 0.78, 0.7)
 
 
 static func orb_texture(kind: String) -> Texture2D:
@@ -23,13 +23,13 @@ static func orb_texture(kind: String) -> Texture2D:
 	return _orb(Color(1, 1, 1), Color("ff4fd8"), 40, 40)
 
 
-static func _orb(core: Color, mid: Color, w: int, h: int) -> Texture2D:
-	var key: String = "%s_%d_%d" % [mid.to_html(), w, h]
+static func _orb(core: Color, mid: Color, w: int, h: int, core_stop: float = 0.42, ring_stop: float = 0.68, ring_dark: float = 0.6) -> Texture2D:
+	var key: String = "%s_%d_%d_%f_%f" % [mid.to_html(), w, h, core_stop, ring_stop]
 	if _tex_cache.has(key):
 		return _tex_cache[key]
-	var ring: Color = mid.darkened(0.6)
+	var ring: Color = mid.darkened(ring_dark)
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.68, 1.0])
+	grad.offsets = PackedFloat32Array([0.0, core_stop, ring_stop, 1.0])
 	grad.colors = PackedColorArray([core, mid, ring, Color(ring.r, ring.g, ring.b, 0.0)])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad

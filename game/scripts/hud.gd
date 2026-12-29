@@ -59,12 +59,20 @@ func _process(_delta: float) -> void:
 
 func set_pause_visible(value: bool) -> void:
 	_pause_box.visible = value
-	if value and is_instance_valid(_pause_first):
-		_pause_first.grab_focus()
+	if value:
+		hide_banner()
+		if is_instance_valid(_pause_first):
+			_pause_first.grab_focus()
 
 
 func set_mute_visible(value: bool) -> void:
 	_mute.visible = value
+
+
+func hide_banner() -> void:
+	if _banner_tween and _banner_tween.is_valid():
+		_banner_tween.kill()
+	_banner_box.visible = false
 
 
 func show_banner(text: String, sub: String) -> void:

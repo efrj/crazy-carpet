@@ -88,6 +88,24 @@ func _process(delta: float) -> void:
 			target = Vector2(1050.0 + 110.0 * cos(a), 360.0 + 130.0 * sin(a))
 			_attack_dual(delta, 2.6, 6.0, _lips_kiss, _lips_ring)
 	position = position.lerp(target, 1.0 - exp(-2.5 * delta))
+	_idle(behavior)
+
+
+func _idle(behavior: String) -> void:
+	match behavior:
+		"boss_witch":
+			_sprite.rotation = 0.06 * sin(_clock * 0.8)
+			_sprite.scale.y = _base_scale * (1.0 + 0.03 * sin(_clock * 2.4))
+		"boss_snake":
+			_sprite.rotation = 0.05 * sin(_clock * 1.3)
+		"boss_skull":
+			var breathe: float = 1.0 + 0.025 * sin(_clock * 2.0)
+			_sprite.scale = Vector2(_base_scale * breathe, _base_scale / breathe)
+		"boss_lips":
+			_sprite.scale = Vector2(
+				_base_scale * (1.0 + 0.05 * sin(_clock * 4.0)),
+				_base_scale * (1.0 - 0.04 * sin(_clock * 4.0))
+			)
 
 
 func _attack_dual(delta: float, cd_a: float, cd_b: float, atk_a: Callable, atk_b: Callable) -> void:

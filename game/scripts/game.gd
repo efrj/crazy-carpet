@@ -31,6 +31,7 @@ const VERSION: String = "0.1.0"
 const SAVE_PATH: String = "user://crazy_carpet.cfg"
 const START_LIVES: int = 3
 const KILLS_PER_DROP: int = 6
+const MAX_CONTINUES: int = 5
 const MAX_ENEMY_SHOTS: int = 60
 const MAX_PLAYER_SHOTS: int = 24
 
@@ -40,6 +41,8 @@ var state: int = State.TITLE
 var score: int = 0
 var lives: int = START_LIVES
 var best: int = 0
+var continues_left: int = MAX_CONTINUES
+var _last_record: bool = false
 var stage_index: int = 0
 
 var feel: Node
@@ -74,11 +77,13 @@ func _ready() -> void:
 	add_child(camera)
 	_world = Node2D.new()
 	_world.name = "World"
+	_world.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_world)
 	_actors = Node2D.new()
 	_actors.name = "Actors"
 	_world.add_child(_actors)
 	feel = Feel.new()
+	feel.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(feel)
 	feel.setup(camera)
 	bank = Bank.new()
@@ -125,7 +130,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_paused(true)
 		State.GAME_OVER:
 			if event.is_action_pressed("confirm"):
-				continue_run()
+				confirm_continue()
 			elif event.is_action_pressed("title"):
 				to_title()
 		State.WIN:
@@ -170,6 +175,8 @@ func start_run() -> void:
 	lives = START_LIVES
 	stage_index = 0
 	_death_tip = false
+	_power_tip = false
+	continues_left = MAX_CONTINUES
 	screens.hide_all()
 	hud.set_hud_visible(true)
 	start_stage(0)
@@ -177,9 +184,18 @@ func start_run() -> void:
 
 func restartstage() -> void:
 	set_paused(false)
+	score = _stage_start_score
+	score_changed.emit(score)
 	screens.hide_all()
 	hud.set_hud_visible(true)
 	start_stage(stage_index)
+
+
+func confirm_continue() -> void:
+	if continues_left > 0:
+		continue_run()
+	else:
+		to_title()
 
 
 func to_title() -> void:
@@ -203,6 +219,7 @@ func to_title() -> void:
 
 func continue_run() -> void:
 	set_paused(false)
+	continues_left = maxi(0, continues_left - 1)
 	lives = START_LIVES
 	score = _stage_start_score
 	score_changed.emit(score)
@@ -294,6 +311,8 @@ func _tick_guide(delta: float) -> void:
 		20:
 			if _p_spawned:
 				_show_beat(2, "Pegue o P: tiro mais forte (até 3!)", 9.0)
+			elif stage.clock >= 25.0:
+				_show_beat(3, "Inimigos vêm em grupo — fuja dos tiros ROSA!", 5.0)
 		2:
 			if _p_collected or guide_left <= 0.0:
 				_hide_beat(30)
@@ -381,7 +400,7 @@ func _on_player_died() -> void:
 		player.damaged.connect(func(hp_value: int) -> void: hp_changed.emit(hp_value, lives))
 		hp_changed.emit(player.hp, lives)
 		power_changed.emit(player.power)
-		bank.play_sfx("pickup")
+		bank.play_sfx("powerup")
 		if stage_index == 0 and not _death_tip and guide_beat == 99:
 			_death_tip = true
 			_show_ephemeral_tip("Dica: fique no meio da tela, há mais espaço para fugir", 5.0)
@@ -400,6 +419,7 @@ func _freeze_field() -> void:
 		stage.active = false
 	_clear_shots()
 	feel.reset()
+	hud.hide_banner()
 	get_tree().paused = true
 
 
@@ -409,6 +429,7 @@ func _game_over() -> void:
 	boss_hide.emit()
 	hint_hidden.emit()
 	_freeze_field()
+	_last_record = score > best
 	_save_best()
 	bank.play_sting("lose")
 	run_ended.emit(false, score, best)
@@ -420,6 +441,7 @@ func _win_run() -> void:
 	bank.play_sting("win")
 	boss_hide.emit()
 	hint_hidden.emit()
+	_last_record = score > best
 	_save_best()
 	run_ended.emit(true, score, best)
 
@@ -445,6 +467,7 @@ func spawn_enemy_shot(from: Vector2, vel: Vector2, kind: String, shot_gravity: f
 	shot.shot_gravity = shot_gravity
 	shot.homing = homing
 	shot._target = player
+	bank.play_sfx("enemy_shoot")
 
 
 func spawn_enemy(type: String, pos: Vector2) -> Area2D:
@@ -553,5 +576,6 @@ func _save_best() -> void:
 	if score > best:
 		best = score
 	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
 	cfg.set_value("game", "best", best)
 	cfg.save(SAVE_PATH)

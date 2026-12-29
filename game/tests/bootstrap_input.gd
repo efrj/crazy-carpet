@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_add_key("restart", [KEY_R])
 	_add_key("title", [KEY_T])
 	_add_key("mute", [KEY_M])
+	_add_pad_buttons("mute", [JOY_BUTTON_RIGHT_SHOULDER])
 	var err: Error = ProjectSettings.save()
 	print("BOOTSTRAP-INPUT saved=%s" % str(err))
 	quit(1 if err != OK else 0)

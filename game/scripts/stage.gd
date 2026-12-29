@@ -29,41 +29,46 @@ func setup(stage_index: int, game: Node) -> void:
 func _build_back() -> void:
 	var far_tex: Texture2D = load(String(_def["far"]))
 	var far_scale: float = maxf(1280.0 / far_tex.get_size().x, 720.0 / far_tex.get_size().y)
-	_strips.append(_make_strip(far_tex, far_scale, 4, "scroll", 360.0))
+	_strips.append(_make_strip(far_tex, far_scale, 4, float(_def["scroll"]), 360.0, 0.0, Color.WHITE))
 	var near_tex: Texture2D = load(String(_def["near"]))
 	var near_y: float = 720.0 - near_tex.get_size().y / 2.0 + 40.0
-	_strips.append(_make_strip(near_tex, 1.0, 4, "near_scroll", near_y))
+	var mid_speed: float = (float(_def["scroll"]) + float(_def["near_scroll"])) / 2.0
+	_strips.append(_make_strip(near_tex, 1.0, 4, mid_speed, near_y - 70.0, 256.0, Color(0.72, 0.68, 0.8)))
+	_strips.append(_make_strip(near_tex, 1.0, 4, float(_def["near_scroll"]), near_y, 256.0, Color(String(_def.get("near_tint", "#ffffff")))))
 	_layout_all()
 
 
-func _make_strip(tex: Texture2D, sprite_scale: float, count: int, speed_key: String, y: float) -> Dictionary:
+func _make_strip(tex: Texture2D, sprite_scale: float, count: int, speed: float, y: float, overlap: float, tint: Color) -> Dictionary:
 	var sprites: Array[Sprite2D] = []
 	var fade: ShaderMaterial = null
-	if speed_key == "near_scroll":
+	if overlap > 0.0:
 		fade = ShaderMaterial.new()
 		fade.shader = FadeTop
+		fade.set_shader_parameter("fade_edge", overlap / (tex.get_size().x * sprite_scale))
 	for i in count:
 		var spr := Sprite2D.new()
 		spr.texture = tex
 		spr.centered = true
 		spr.scale = Vector2(sprite_scale, sprite_scale)
+		spr.modulate = tint
 		if fade != null:
 			spr.material = fade
 		add_child(spr)
 		sprites.append(spr)
-	return {"sprites": sprites, "w": tex.get_size().x * sprite_scale, "key": speed_key, "y": y}
+	return {"sprites": sprites, "w": tex.get_size().x * sprite_scale, "speed": speed, "y": y, "overlap": overlap}
 
 
 func _layout_all() -> void:
 	for strip: Dictionary in _strips:
 		var w: float = strip["w"]
-		var period: float = w * 2.0
-		var off: float = -clock * float(_def[strip["key"]]) * _scroll_factor
+		var step: float = w - float(strip["overlap"])
+		var period: float = step * 2.0
+		var off: float = -clock * float(strip["speed"]) * _scroll_factor
 		var m: float = off - floor(off / period) * period
 		var sprites: Array = strip["sprites"]
 		for i in sprites.size():
 			var spr: Sprite2D = sprites[i]
-			spr.position = Vector2(m - w + i * w + 640.0 - w / 2.0 - 768.0, float(strip["y"]))
+			spr.position = Vector2(m - step + i * step + 640.0 - step / 2.0 - 768.0, float(strip["y"]))
 			spr.flip_h = (i % 2) == 1
 
 

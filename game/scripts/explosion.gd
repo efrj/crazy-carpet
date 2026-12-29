@@ -43,7 +43,7 @@ static func spawn(parent: Node, pos: Vector2, color: Color, count: int, speed: f
 	mat.color_ramp = ramp_tex
 	var parts := GPUParticles2D.new()
 	parts.amount = count
-	parts.lifetime = 0.6
+	parts.lifetime = 0.8
 	parts.one_shot = true
 	parts.explosiveness = 0.9
 	parts.texture = dot_texture()
@@ -52,12 +52,12 @@ static func spawn(parent: Node, pos: Vector2, color: Color, count: int, speed: f
 	var flash := Sprite2D.new()
 	flash.texture = dot_texture()
 	flash.modulate = Color(1, 1, 1, 0.9)
-	flash.scale = Vector2(2.5, 2.5)
+	flash.scale = Vector2(3.0, 3.0)
 	root.add_child(flash)
 	parts.emitting = true
 	var tween: Tween = root.create_tween()
 	tween.set_parallel(true)
-	tween.tween_property(flash, "scale", Vector2(5.0, 5.0), 0.25)
-	tween.tween_property(flash, "modulate:a", 0.0, 0.25)
+	tween.tween_property(flash, "scale", Vector2(6.0, 6.0), 0.35)
+	tween.tween_property(flash, "modulate:a", 0.0, 0.35)
 	root.get_tree().create_timer(1.5).timeout.connect(root.queue_free)
 	return root

@@ -10,7 +10,7 @@ const DECEL: float = 3200.0
 const FIRE_INTERVAL: float = 0.16
 const MIN_X: float = 40.0
 const MAX_X: float = 900.0
-const MIN_Y: float = 160.0
+const MIN_Y: float = 195.0
 const MAX_Y: float = 660.0
 const HIT_RADIUS: float = 14.0
 
@@ -34,7 +34,7 @@ func setup(game: Node, pos: Vector2) -> void:
 	collision_mask = 28
 	_sprite = Sprite2D.new()
 	_sprite.texture = load("res://assets/art/hero.png")
-	_sprite.scale = Vector2(0.26, 0.26)
+	_sprite.scale = Vector2(0.3, 0.3)
 	add_child(_sprite)
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -53,12 +53,12 @@ func _physics_process(delta: float) -> void:
 	position += _vel * delta
 	position.x = clampf(position.x, MIN_X, MAX_X)
 	position.y = clampf(position.y, MIN_Y, MAX_Y)
-	rotation = _vel.y / SPEED * 0.12
+	rotation = _vel.y / SPEED * 0.2
 
 
 func _process(delta: float) -> void:
 	_bob += delta
-	_sprite.position.y = sin(_bob * 4.0) * 3.0
+	_sprite.position.y = sin(_bob * 4.0) * 6.0
 	if invuln > 0.0:
 		invuln -= delta
 		_sprite.modulate.a = 0.35 + 0.65 * absf(sin(_bob * 18.0))

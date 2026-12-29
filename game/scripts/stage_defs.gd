@@ -2,7 +2,7 @@ extends RefCounted
 ## Tabela das 4 fases: fundos, rolagem, linha do tempo de spawns e chefe.
 ## Spawn: [tempo_s, tipo, y_fracao(0..1 na faixa de voo), quantidade, intervalo_s].
 
-const PLAY_TOP: float = 160.0
+const PLAY_TOP: float = 195.0
 const PLAY_BOTTOM: float = 660.0
 
 const STAGES: Array = [
@@ -25,6 +25,7 @@ const STAGES: Array = [
 		"name": "FASE 2 — JARDINS DO PALÁCIO",
 		"far": "res://assets/art/bg_f2_far.jpg",
 		"near": "res://assets/art/bg_f2_near.jpg",
+		"near_tint": "#d1cce0",
 		"scroll": 100.0, "near_scroll": 240.0, "duration": 75.0,
 		"shot_color": "magenta", "boss": "snake",
 		"timeline": [

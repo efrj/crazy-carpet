@@ -18,6 +18,7 @@ var _phase: float = 0.0
 var _hops: int = 0
 var _leaving: bool = false
 var _hopped: bool = false
+var _base_s: float = 0.3
 var _sprite: Sprite2D
 
 
@@ -36,6 +37,7 @@ func setup(enemy_type: String, pos: Vector2, game: Node, shot_kind: String) -> v
 	_sprite = Sprite2D.new()
 	_sprite.texture = load(String(_def["tex"]))
 	var s: float = float(_def["scale"])
+	_base_s = s
 	_sprite.scale = Vector2(s, s)
 	_sprite.flip_h = bool(_def.get("flip_h", false))
 	add_child(_sprite)
@@ -111,7 +113,12 @@ func _process(delta: float) -> void:
 						_leaving = true
 						_sprite.modulate.a = 1.0
 						return
-					position = Vector2(randf_range(800, 1250), randf_range(200, 600))
+					var spot := Vector2(randf_range(800, 1250), randf_range(200, 600))
+					for attempt: int in 4:
+						if spot.distance_to(_game.player_position()) >= 120.0:
+							break
+						spot = Vector2(randf_range(800, 1250), randf_range(200, 600))
+					position = spot
 					_base_y = position.y
 				_sprite.modulate.a = 0.0
 			elif _phase < 2.9:
@@ -120,8 +127,32 @@ func _process(delta: float) -> void:
 				_phase = 0.0
 				_hopped = false
 				_sprite.modulate.a = 1.0
+	_animate(behavior)
 	if position.x < -140.0 or position.y < -140.0 or position.y > 860.0:
 		queue_free()
+
+
+func _animate(behavior: String) -> void:
+	match behavior:
+		"sine":
+			_sprite.scale.y = _base_s * (1.0 + 0.14 * sin(_clock * 42.0))
+			var vy: float = float(_def["amp"]) * float(_def["waves"]) * cos(_clock * float(_def["waves"]))
+			_sprite.rotation = clampf(vy / 900.0, -0.22, 0.22)
+		"diver":
+			if _diving:
+				_sprite.rotation = clampf(_dive_dir.y * 0.5, -0.5, 0.5)
+			else:
+				_sprite.scale.y = _base_s * (1.0 + 0.14 * sin(_clock * 44.0))
+		"tank":
+			_sprite.position.y = 3.0 * sin(_clock * 10.0)
+			var breathe: float = 1.0 + 0.02 * sin(_clock * 5.0)
+			_sprite.scale = Vector2(_base_s * breathe, _base_s / breathe)
+		"hover":
+			_sprite.rotation = 0.05 * sin(_clock * 3.0)
+			_sprite.scale.y = _base_s * (1.0 + 0.03 * sin(_clock * 9.0))
+		"teleport":
+			_sprite.rotation = 0.1 * sin(_clock * 2.2)
+			_sprite.scale.y = _base_s * (1.0 + 0.04 * sin(_clock * 3.1))
 
 
 func _tick_fire(delta: float) -> void:

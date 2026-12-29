@@ -6,6 +6,7 @@ const Fonts := preload("res://fonts/font_loader.gd")
 const Bank := preload("res://scripts/audio_bank.gd")
 const Boss := preload("res://scripts/boss.gd")
 const Game := preload("res://scripts/game.gd")
+const Explosion := preload("res://scripts/explosion.gd")
 const Feel := preload("res://scripts/feel.gd")
 const EnemyDefs := preload("res://scripts/enemy_defs.gd")
 const StageDefs := preload("res://scripts/stage_defs.gd")
@@ -16,6 +17,7 @@ var _audio_done: bool = false
 var _gameplay_done: bool = false
 var _screens_done: bool = false
 var _fixes_done: bool = false
+var _fixes2_done: bool = false
 
 const EXPECTED_ACTIONS: Array[String] = [
 	"move_left", "move_right", "move_up", "move_down",
@@ -57,6 +59,10 @@ func _initialize() -> void:
 	if not _fixes_done:
 		failed += 1
 		push_error("FAIL wave1_fixes: nao terminou (runtime error?)")
+	await _test_wave2_fixes()
+	if not _fixes2_done:
+		failed += 1
+		push_error("FAIL wave2_fixes: nao terminou (runtime error?)")
 	print("Results: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -88,6 +94,18 @@ func _test_screens() -> void:
 	assert_true(game.hud._top_margin.visible, "hud_visible_run")
 	game._unhandled_input(_action_event("pause"))
 	assert_true(game.is_paused(), "pause_on")
+	var pclock: float = game.stage.clock
+	Input.action_press("move_right")
+	for i in 10:
+		await process_frame
+		await physics_frame
+	assert_eq(game.stage.clock, pclock, "pause_freezes_clock")
+	var px: float = game.player.position.x
+	for i in 10:
+		await process_frame
+		await physics_frame
+	assert_eq(game.player.position.x, px, "pause_freezes_player")
+	Input.action_release("move_right")
 	game._unhandled_input(_action_event("pause"))
 	assert_true(not game.is_paused(), "pause_off")
 	game.stage.clock = 10.0
@@ -326,7 +344,7 @@ func _test_audio_bank() -> void:
 	assert_true(bool(music["boss"]["loop"]), "music_boss_loop")
 	assert_true(float(music["main"]["length"]) > 10.0, "music_main_length")
 	assert_true(float(music["boss"]["length"]) > 10.0, "music_boss_length")
-	assert_eq((a["sfx_ids"] as Array).size(), 8, "sfx_count")
+	assert_eq((a["sfx_ids"] as Array).size(), 9, "sfx_count")
 	assert_true(bool(a["players_always"]), "players_always")
 	assert_eq(Bank.STING_STREAMS.size(), 3, "sting_count")
 	for id: String in Bank.SFX_STREAMS:
@@ -482,3 +500,68 @@ func _test_wave1_fixes() -> void:
 	root.remove_child(game)
 	game.free()
 	_fixes_done = true
+
+
+func _test_wave2_fixes() -> void:
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	var game: Node = scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	game.start_run()
+	await process_frame
+	game.score = 500
+	game.restartstage()
+	assert_eq(game.score, 0, "restart_resets_score")
+	game.toggle_mute()
+	game._save_best()
+	var cfg := ConfigFile.new()
+	cfg.load(Game.SAVE_PATH)
+	assert_true(bool(cfg.get_value("audio", "muted", false)), "save_keeps_mute")
+	game.toggle_mute()
+	var before: int = int(game.bank.played_counts.get("enemy_shoot", 0))
+	game.spawn_enemy_shot(Vector2(900, 400), Vector2(-200, 0), "magenta")
+	game.spawn_enemy_shot(Vector2(900, 420), Vector2(-200, 0), "magenta")
+	assert_eq(int(game.bank.played_counts.get("enemy_shoot", 0)), before + 1, "enemy_shoot_throttled")
+	var boom: Node2D = Explosion.spawn(game.get_node("World"), Vector2(600, 400), Color.RED, 8)
+	var parts: GPUParticles2D = null
+	var flash: Sprite2D = null
+	for child: Node in boom.get_children():
+		if child is GPUParticles2D:
+			parts = child
+		if child is Sprite2D:
+			flash = child
+	assert_true(parts != null and parts.emitting and parts.amount == 8, "explosion_particles")
+	assert_true(flash != null and flash.scale.x >= 3.0, "explosion_flash")
+	boom.queue_free()
+	game.best = 500
+	game.score = 500
+	game._game_over()
+	assert_true(not game.screens._end_record.visible, "tie_no_record")
+	game.confirm_continue()
+	await process_frame
+	assert_eq(game.continues_left, 4, "continue_decrements")
+	game.guide_beat = 20
+	game.stage.clock = 25.0
+	await process_frame
+	await process_frame
+	assert_eq(game.guide_beat, 3, "guide_time_fallback")
+	game.continues_left = 0
+	game.lives = 0
+	game._game_over()
+	assert_true(game.screens._end_primary.text == "Voltar ao título", "no_continue_title")
+	game.confirm_continue()
+	await process_frame
+	assert_eq(game.state, 0, "no_continue_goes_title")
+	var strips: Array = game.stage._strips if is_instance_valid(game.stage) else []
+	game.start_stage(0)
+	await process_frame
+	strips = game.stage._strips
+	assert_eq(strips.size(), 3, "three_layers")
+	assert_true(float(strips[0]["speed"]) < float(strips[1]["speed"]), "mid_faster_than_far")
+	assert_true(float(strips[1]["speed"]) < float(strips[2]["speed"]), "near_faster_than_mid")
+	assert_eq(InputMap.action_get_events("mute").size(), 2, "mute_key_pad")
+	assert_true(FileAccess.file_exists("res://assets/audio/sfx_enemy_shoot.wav"), "enemy_shoot_file")
+	root.remove_child(game)
+	game.free()
+	_fixes2_done = true
