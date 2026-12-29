@@ -13,8 +13,9 @@ zerar o jogo e registrar seu recorde.
   reduz o poder em 1 nível. Um P cai a cada 6 inimigos destruídos.
 - **Corações**: 3 por vida. Levar dano com poder 1 ainda tira 1 coração.
 - **Vidas**: 3 por tentativa. Ao perder todas: FIM DE JOGO, com opção de
-  **continuar na mesma fase** quantas vezes quiser (o placar volta ao valor
+  **continuar na mesma fase** (5 continues por run; o placar volta ao valor
   do início da fase atual — o bônus da tentativa perdida é zerado).
+  Sem continues, a run termina e o recorde é salvo.
 - **Recorde**: salvo automaticamente (fim de jogo, vitória ou saída ao título).
 - **Pausa**: Esc pausa (mostra menu: continuar, recomeçar fase, título, ajuda).
   Tirar o foco da janela pausa sozinho.

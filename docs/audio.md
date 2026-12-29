@@ -1,7 +1,7 @@
 # Áudio — Crazy Carpet
 
 Todo o áudio é **original e sintetizado por código** (sem samples de
-terceiros): 2 músicas em loop, 3 stings e 8 efeitos, em WAV 22050 Hz mono.
+terceiros): 2 músicas em loop, 3 stings e 9 efeitos, em WAV 22050 Hz mono.
 
 ## Os arquivos (`game/assets/audio/`)
 
@@ -12,14 +12,15 @@ terceiros): 2 músicas em loop, 3 stings e 8 efeitos, em WAV 22050 Hz mono.
 | `sting_win.wav` | Vitória (fanfarra ascendente) | ~2 s |
 | `sting_lose.wav` | Derrota (frase descendente em lá menor) | ~1,7 s |
 | `sting_clear.wav` | Fase limpa (jingle curto) | ~1,3 s |
-| `sfx_shot.wav` | Tiro do jogador (curto, não cansa) | 0,12 s |
-| `sfx_enemy_shot.wav` | Tiro inimigo (mais grave, distinguível) | 0,15 s |
+| `sfx_shoot.wav` | Tiro do jogador (curto, não cansa) | 0,12 s |
+| `sfx_enemy_shoot.wav` | Tiro inimigo/chefe (zap grave, com throttle) | 0,16 s |
 | `sfx_enemy_die.wav` | Inimigo destruído | 0,3 s |
 | `sfx_boss_die.wav` | Chefão destruído (explosão longa) | 0,9 s |
 | `sfx_player_hit.wav` | Herói atingido | 0,25 s |
-| `sfx_powerup.wav` | Pegou P / respawn | 0,4 s |
+| `sfx_pickup.wav` | Pegou P | 0,3 s |
+| `sfx_powerup.wav` | Subiu de poder / respawn | 0,4 s |
 | `sfx_warning.wav` | Aviso de chefão | 0,8 s |
-| `sfx_click.wav` | Clique de botão | 0,08 s |
+| `sfx_ui_confirm.wav` | Clique de botão | 0,08 s |
 
 ## O banco (`audio_bank.gd`)
 

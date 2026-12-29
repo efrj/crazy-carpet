@@ -34,8 +34,8 @@ otimizado para rodar desde um **Intel Core i3 de 2ª geração**.
 
 Sobreviva à fase, pegue medalhas **P** para fortalecer o tiro (até 3 vias),
 desvie dos tiros coloridos e vença o chefão no fim de cada fase.
-Você tem 3 corações por vida e 3 vidas por tentativa; dá para continuar
-na mesma fase quantas vezes quiser (o bônus da tentativa é zerado).
+Você tem 3 corações por vida, 3 vidas por tentativa e 5 continues
+por run (continuar zera o bônus da tentativa).
 
 Detalhes de regras, fases e chefes: [manual do jogador](docs/manual-do-jogador.md).
 

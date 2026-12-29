@@ -18,4 +18,18 @@ Evidências (fora do repo, sessão local): `cc-logs/tests20.log` (338 verdes),
 
 ## Onda 2 — build `7229d93`
 
+- Sistemas/UX: **Overall 6/10** (Presentation 8, UI 7, Systems 5, Balance 6).
+  1 blocker (pausa cosmética — `_world` herdava ALWAYS), 5 majors, 8 polish.
+  Todos corrigidos no build `bd9749b`; continues ilimitados viraram
+  5 continues por run (decisão de design documentada).
+- Visual: **Overall 7/10** (Fidelity 7, Environment 7, UI 7, Motion UNVERIFIED).
+  6 majors, 8 polish. Todos corrigidos ou re-fotografados, exceto:
+  - lua sob a placa e espelho do far: WONTFIX (transitório / arte ocupada);
+  - grade do título: resolvido pela nova arte (re-fotografia prova).
+
+Evidências: `cc-logs/tests24.log` (350 verdes), `cc-logs/tour11.log`
+(4 fases + 4 chefes, 60 fps), `cc-caps/{tour,scr}_*` re-fotografados.
+
+## Onda 3 (ship gate) — build `bd9749b`
+
 (pendente)
