@@ -21,7 +21,7 @@ func _process(delta: float) -> void:
 	_autopilot()
 	if not _jumped and _t >= 33.0:
 		_jumped = true
-		_game._stage.clock = 69.0
+		_game.stage.clock = 69.0
 	while not _marks.is_empty() and _t >= float(_marks[0][0]):
 		var mark: Array = _marks.pop_front()
 		_capture(String(mark[1]))

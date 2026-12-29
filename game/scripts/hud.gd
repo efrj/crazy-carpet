@@ -16,9 +16,23 @@ var _banner_box: VBoxContainer
 var _hint: Label
 var _pause_box: Control
 var _banner_tween: Tween
+var _top_margin: MarginContainer
+var _game: Node
+
+
+func set_hud_visible(value: bool) -> void:
+	_top_margin.visible = value
+	if not value:
+		if _banner_tween and _banner_tween.is_valid():
+			_banner_tween.kill()
+		_banner_box.visible = false
+		_boss_box.visible = false
+		_hint.visible = false
+		_pause_box.visible = false
 
 
 func setup(game: Node) -> void:
+	_game = game
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
 	game.score_changed.connect(_on_score)
@@ -115,8 +129,36 @@ func _label(text: String, font_id: String, px: int, color: Color) -> Label:
 	return label
 
 
+func _button(text: String) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.focus_mode = Control.FOCUS_ALL
+	btn.add_theme_font_override("font", Fonts.get_font(Fonts.BODY_BOLD_ID))
+	btn.add_theme_font_size_override("font_size", 22)
+	btn.add_theme_color_override("font_color", Color("fff7e6"))
+	btn.add_theme_color_override("font_hover_color", Color("ffe45c"))
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("7a1f2b")
+	normal.set_corner_radius_all(10)
+	normal.content_margin_left = 20
+	normal.content_margin_right = 20
+	normal.content_margin_top = 8
+	normal.content_margin_bottom = 8
+	normal.border_width_bottom = 3
+	normal.border_color = Color("3d0f16")
+	var hover := normal.duplicate()
+	hover.bg_color = Color("a52a3a")
+	btn.add_theme_stylebox_override("normal", normal)
+	btn.add_theme_stylebox_override("hover", hover)
+	btn.add_theme_stylebox_override("focus", hover)
+	btn.add_theme_stylebox_override("pressed", normal)
+	btn.pressed.connect(func() -> void: _game.bank.play_sfx("ui_confirm"))
+	return btn
+
+
 func _build() -> void:
 	var margin := MarginContainer.new()
+	_top_margin = margin
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	margin.add_theme_constant_override("margin_left", 24)
 	margin.add_theme_constant_override("margin_right", 24)
@@ -221,6 +263,19 @@ func _build() -> void:
 	var paused := _label("PAUSADO", Fonts.DISPLAY_ID, 56, Color("fff7e6"))
 	paused.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_inner.add_child(paused)
-	var resume := _label("ESC para continuar", Fonts.BODY_ID, 24, Color("f5b301"))
+	var resume := _label("ESC continuar • R recomeçar • T título", Fonts.BODY_ID, 22, Color("f5b301"))
 	resume.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	pause_inner.add_child(resume)
+	var prow := HBoxContainer.new()
+	prow.alignment = BoxContainer.ALIGNMENT_CENTER
+	prow.add_theme_constant_override("separation", 12)
+	pause_inner.add_child(prow)
+	var b_resume := _button("Continuar")
+	b_resume.pressed.connect(func() -> void: _game.set_paused(false))
+	prow.add_child(b_resume)
+	var b_restart := _button("Recomeçar")
+	b_restart.pressed.connect(func() -> void: _game.restart_stage())
+	prow.add_child(b_restart)
+	var b_title := _button("Título")
+	b_title.pressed.connect(func() -> void: _game.to_title())
+	prow.add_child(b_title)

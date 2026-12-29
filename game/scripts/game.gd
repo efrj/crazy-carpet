@@ -22,6 +22,7 @@ const Stage := preload("res://scripts/stage.gd")
 const Feel := preload("res://scripts/feel.gd")
 const Bank := preload("res://scripts/audio_bank.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Screens := preload("res://scripts/screens.gd")
 const EnemyDefs := preload("res://scripts/enemy_defs.gd")
 const StageDefs := preload("res://scripts/stage_defs.gd")
 const Explosion := preload("res://scripts/explosion.gd")
@@ -44,15 +45,22 @@ var stage_index: int = 0
 var feel: Node
 var bank: Node
 var hud: CanvasLayer
+var screens: CanvasLayer
 var player: Area2D
 
 var _world: Node2D
 var _actors: Node2D
-var _stage: Node2D
+var stage: Node2D
 var _boss: Area2D
 var _kills: int = 0
 var _phase_timer: float = 0.0
 var _paused: bool = false
+var guide_beat: int = 99
+var guide_left: float = 0.0
+var guide_start: Vector2 = Vector2.ZERO
+var _p_spawned: bool = false
+var _p_collected: bool = false
+var _death_tip: bool = false
 
 
 func _ready() -> void:
@@ -75,6 +83,11 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.setup(self)
+	screens = Screens.new()
+	add_child(screens)
+	screens.setup(self)
+	run_ended.connect(func(win: bool, end_score: int, end_best: int) -> void: screens.show_end(win, end_score, end_best, stage_index))
+	hud.set_hud_visible(false)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -84,8 +97,34 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") and (state == State.PLAY or state == State.BOSS or state == State.BOSS_WARN):
-		set_paused(not _paused)
+	if event.is_action_pressed("help") and (state == State.TITLE or _paused):
+		screens.toggle_help()
+		return
+	if _paused:
+		if event.is_action_pressed("pause"):
+			set_paused(false)
+		elif event.is_action_pressed("restart"):
+			restartstage()
+		elif event.is_action_pressed("title"):
+			to_title()
+		return
+	match state:
+		State.TITLE:
+			if event.is_action_pressed("confirm"):
+				start_run()
+		State.PLAY, State.BOSS, State.BOSS_WARN:
+			if event.is_action_pressed("pause"):
+				set_paused(true)
+		State.GAME_OVER:
+			if event.is_action_pressed("confirm"):
+				continue_run()
+			elif event.is_action_pressed("title"):
+				to_title()
+		State.WIN:
+			if event.is_action_pressed("confirm"):
+				start_run()
+			elif event.is_action_pressed("title"):
+				to_title()
 
 
 func set_paused(value: bool) -> void:
@@ -105,32 +144,64 @@ func is_paused() -> bool:
 # ---------- fluxo ----------
 
 func start_run() -> void:
+	set_paused(false)
 	score = 0
 	lives = START_LIVES
 	stage_index = 0
-	_start_stage(0)
+	_death_tip = false
+	screens.hide_all()
+	hud.set_hud_visible(true)
+	_startstage(0)
+
+
+func restartstage() -> void:
+	set_paused(false)
+	screens.hide_all()
+	hud.set_hud_visible(true)
+	_startstage(stage_index)
+
+
+func to_title() -> void:
+	set_paused(false)
+	_clear_field()
+	if is_instance_valid(stage):
+		stage.queue_free()
+		stage = null
+	if is_instance_valid(player):
+		player.queue_free()
+		player = null
+	state = State.TITLE
+	bank.stop_music()
+	boss_hide.emit()
+	hint_hidden.emit()
+	hud.set_hud_visible(false)
+	screens.show_title()
 
 
 func continue_run() -> void:
 	lives = START_LIVES
-	_start_stage(stage_index)
+	_startstage(stage_index)
 
 
-func _start_stage(i: int) -> void:
+func _startstage(i: int) -> void:
 	stage_index = i
 	_clear_field()
-	_stage = Stage.new()
-	_world.add_child(_stage)
-	_world.move_child(_stage, 0)
-	_stage.setup(i, self)
+	stage = Stage.new()
+	_world.add_child(stage)
+	_world.move_child(stage, 0)
+	stage.setup(i, self)
 	player = Player.new()
 	_world.add_child(player)
 	player.setup(self, Vector2(220, 360))
 	player.died.connect(_on_player_died)
 	player.damaged.connect(func(hp_value: int) -> void: hp_changed.emit(hp_value, lives))
 	_kills = 0
+	_p_spawned = false
+	_p_collected = false
+	guide_beat = -1 if i == 0 else 99
+	hint_hidden.emit()
 	state = State.PLAY
-	_stage.active = true
+	stage.active = true
 	bank.play_music("main")
 	stage_changed.emit(i, String(StageDefs.STAGES[i]["name"]))
 	score_changed.emit(score)
@@ -140,7 +211,9 @@ func _start_stage(i: int) -> void:
 
 
 func _process(delta: float) -> void:
-	if state == State.PLAY and is_instance_valid(_stage) and _stage.is_time_done() and _boss == null:
+	if state == State.PLAY and stage_index == 0 and is_instance_valid(player):
+		_tick_guide(delta)
+	if state == State.PLAY and is_instance_valid(stage) and stage.is_time_done() and _boss == null:
 		_begin_boss_warn()
 	elif state == State.BOSS_WARN or state == State.STAGE_CLEAR:
 		_phase_timer -= delta
@@ -148,12 +221,54 @@ func _process(delta: float) -> void:
 			if state == State.BOSS_WARN:
 				_spawn_boss()
 			else:
-				_advance_stage()
+				_advancestage()
+
+
+func _show_beat(index: int, text: String, duration: float) -> void:
+	guide_beat = index
+	guide_left = duration
+	hint_asked.emit(text)
+
+
+func _hide_beat(next: int) -> void:
+	guide_beat = next
+	hint_hidden.emit()
+
+
+func _tick_guide(delta: float) -> void:
+	if guide_beat in [0, 1, 2, 3]:
+		guide_left -= delta
+	match guide_beat:
+		-1:
+			if stage.clock > 0.5:
+				guide_start = player.global_position
+				_show_beat(0, "Mova com SETAS ou WASD", 6.0)
+		0:
+			if player.global_position.distance_to(guide_start) > 60.0 or guide_left <= 0.0:
+				_hide_beat(10)
+		10:
+			if stage.clock >= 4.0:
+				_show_beat(1, "Seu tapete atira sozinho — desvie!", 4.0)
+		1:
+			if guide_left <= 0.0:
+				_hide_beat(20)
+		20:
+			if _p_spawned:
+				_show_beat(2, "Pegue o P: tiro mais forte (até 3!)", 9.0)
+		2:
+			if _p_collected or guide_left <= 0.0:
+				_hide_beat(30)
+		30:
+			if stage.clock >= 25.0:
+				_show_beat(3, "Inimigos vêm em grupo — fuja dos tiros ROSA!", 5.0)
+		3:
+			if guide_left <= 0.0:
+				_hide_beat(99)
 
 
 func _begin_boss_warn() -> void:
 	state = State.BOSS_WARN
-	_stage.scroll_locked = true
+	stage.scroll_locked = true
 	_phase_timer = 2.5
 	var boss_id: String = String(StageDefs.STAGES[stage_index]["boss"])
 	bank.play_sfx("warning")
@@ -195,8 +310,8 @@ func _on_boss_died(boss: Area2D) -> void:
 		banner_asked.emit("FASE LIMPA!", "Bônus +%d" % bonus)
 
 
-func _advance_stage() -> void:
-	_start_stage(stage_index + 1)
+func _advancestage() -> void:
+	_startstage(stage_index + 1)
 
 
 func _on_player_died() -> void:
@@ -219,6 +334,11 @@ func _on_player_died() -> void:
 		player.damaged.connect(func(hp_value: int) -> void: hp_changed.emit(hp_value, lives))
 		hp_changed.emit(player.hp, lives)
 		power_changed.emit(player.power)
+		if stage_index == 0 and not _death_tip and guide_beat == 99:
+			_death_tip = true
+			hint_asked.emit("Dica: fique no meio da tela, há mais espaço para fugir")
+			await get_tree().create_timer(5.0).timeout
+			hint_hidden.emit()
 	else:
 		_game_over()
 
@@ -226,6 +346,8 @@ func _on_player_died() -> void:
 func _game_over() -> void:
 	state = State.GAME_OVER
 	bank.stop_music()
+	boss_hide.emit()
+	hint_hidden.emit()
 	_save_best()
 	run_ended.emit(false, score, best)
 
@@ -233,6 +355,8 @@ func _game_over() -> void:
 func _win_run() -> void:
 	state = State.WIN
 	bank.play_sting()
+	boss_hide.emit()
+	hint_hidden.emit()
 	_save_best()
 	run_ended.emit(true, score, best)
 
@@ -307,6 +431,7 @@ func on_player_hit(pos: Vector2) -> void:
 
 
 func spawn_pickup(pos: Vector2) -> void:
+	_p_spawned = true
 	_spawn_pickup.call_deferred(pos)
 
 
@@ -320,6 +445,7 @@ func _spawn_pickup(pos: Vector2) -> void:
 func _on_pickup(_pickup: Area2D) -> void:
 	if not player:
 		return
+	_p_collected = true
 	var leveled: bool = player.power < 3
 	player.power = mini(3, player.power + 1)
 	score += 50

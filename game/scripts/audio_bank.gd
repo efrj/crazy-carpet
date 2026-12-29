@@ -29,6 +29,7 @@ const SFX_COOLDOWN: Dictionary = {
 }
 
 var current_music: String = ""
+var played_counts: Dictionary = {}
 
 var _music_players: Array[AudioStreamPlayer] = []
 var _sting_player: AudioStreamPlayer
@@ -98,6 +99,7 @@ func play_sfx(id: String, pitch: float = 1.0) -> void:
 	if _last_play.has(id) and now - float(_last_play[id]) < float(SFX_COOLDOWN[id]):
 		return
 	_last_play[id] = now
+	played_counts[id] = int(played_counts.get(id, 0)) + 1
 	var sp: AudioStreamPlayer = _pool[_rr]
 	_rr = (_rr + 1) % POOL_SIZE
 	sp.stream = SFX_STREAMS[id]

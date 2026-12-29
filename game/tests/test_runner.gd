@@ -13,10 +13,11 @@ var passed: int = 0
 var failed: int = 0
 var _audio_done: bool = false
 var _gameplay_done: bool = false
+var _screens_done: bool = false
 
 const EXPECTED_ACTIONS: Array[String] = [
 	"move_left", "move_right", "move_up", "move_down",
-	"confirm", "pause", "help", "fire",
+	"confirm", "pause", "help", "fire", "restart", "title",
 ]
 
 
@@ -31,6 +32,7 @@ func _initialize() -> void:
 		"test_art_assets",
 		"test_design_tables",
 		"test_feel_profile",
+		"test_feel_unit",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -44,8 +46,114 @@ func _initialize() -> void:
 	if not _gameplay_done:
 		failed += 1
 		push_error("FAIL gameplay: nao terminou (runtime error?)")
+	await _test_screens()
+	if not _screens_done:
+		failed += 1
+		push_error("FAIL screens: nao terminou (runtime error?)")
 	print("Results: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
+
+
+func _action_event(action: String) -> InputEventAction:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	return ev
+
+
+func _test_screens() -> void:
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	var game: Node = scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	assert_eq(game.state, 0, "boot_title")
+	assert_true(game.screens._title.visible, "title_visible")
+	assert_true(not game.hud._top_margin.visible, "hud_hidden_title")
+	game._unhandled_input(_action_event("help"))
+	assert_true(game.screens._help.visible, "help_toggle_on")
+	game._unhandled_input(_action_event("help"))
+	assert_true(not game.screens._help.visible, "help_toggle_off")
+	game._unhandled_input(_action_event("confirm"))
+	await process_frame
+	assert_eq(game.state, 1, "confirm_starts_run")
+	assert_true(not game.screens._title.visible, "title_hidden_run")
+	assert_true(game.hud._top_margin.visible, "hud_visible_run")
+	game._unhandled_input(_action_event("pause"))
+	assert_true(game.is_paused(), "pause_on")
+	game._unhandled_input(_action_event("pause"))
+	assert_true(not game.is_paused(), "pause_off")
+	game.stage.clock = 10.0
+	game._unhandled_input(_action_event("pause"))
+	game._unhandled_input(_action_event("restart"))
+	await process_frame
+	assert_true(not game.is_paused(), "restart_unpauses")
+	assert_true(game.stage.clock < 1.0, "restart_resets_clock")
+	game._game_over()
+	await process_frame
+	assert_eq(game.state, 5, "game_over_state")
+	assert_true(game.screens._end.visible, "end_visible")
+	game._unhandled_input(_action_event("confirm"))
+	await process_frame
+	assert_eq(game.state, 1, "confirm_continues")
+	assert_eq(game.stage_index, 0, "continue_same_stage")
+	game.to_title()
+	await process_frame
+	assert_eq(game.state, 0, "back_to_title")
+	assert_true(game.screens._title.visible, "title_visible_again")
+	game.start_run()
+	game._win_run()
+	await process_frame
+	assert_eq(game.state, 6, "win_state")
+	assert_true(game.screens._end.visible, "win_visible")
+	game._unhandled_input(_action_event("confirm"))
+	await process_frame
+	assert_eq(game.state, 1, "win_restarts")
+	assert_eq(game.score, 0, "win_fresh_score")
+	root.remove_child(game)
+	game.free()
+	var game2: Node = scene.instantiate()
+	root.add_child(game2)
+	await process_frame
+	game2.start_run()
+	await process_frame
+	assert_eq(game2.guide_beat, -1, "beat_armed")
+	game2.stage.clock = 0.6
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 0, "beat0_move")
+	assert_true(game2.hud._hint.visible, "beat0_hint")
+	game2.player.position.x += 70.0
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 10, "beat0_done_on_move")
+	game2.stage.clock = 4.5
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 1, "beat1_autofire")
+	game2.guide_left = -1.0
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 20, "beat1_timeout")
+	game2.spawn_pickup(Vector2(600, 400))
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 2, "beat2_pickup")
+	game2._on_pickup(null)
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 30, "beat2_collected")
+	game2.stage.clock = 25.5
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 3, "beat3_group")
+	game2.guide_left = -1.0
+	await process_frame
+	await process_frame
+	assert_eq(game2.guide_beat, 99, "beat3_done")
+	root.remove_child(game2)
+	game2.free()
+	_screens_done = true
 
 
 func assert_eq(actual: Variant, expected: Variant, label: String) -> void:
@@ -145,6 +253,20 @@ func test_art_assets() -> bool:
 	return true
 
 
+func test_feel_unit() -> bool:
+	var feel: Node = Feel.new()
+	feel.profile = feel._load_profile()
+	feel.hit_stop(0.05)
+	assert_eq(Engine.time_scale, 0.05, "stop_freezes")
+	feel._process(1.0)
+	assert_eq(Engine.time_scale, 1.0, "stop_restores")
+	feel.trauma(0.5)
+	feel._process(1.0)
+	assert_true(feel._trauma <= 0.0, "trauma_decays")
+	feel.free()
+	return true
+
+
 func _test_audio_bank() -> void:
 	var bank: Node = Bank.new()
 	root.add_child(bank)
@@ -227,16 +349,26 @@ func _test_gameplay() -> void:
 	for i in 30:
 		await process_frame
 	assert_true(get_nodes_in_group("player_shot").size() > 0, "auto_fire")
-	var enemy: Area2D = game.spawn_enemy("vulture", game.player.global_position + Vector2(300, 0))
-	var hp0: int = enemy.hp
-	for i in 120:
+	var score0: int = game.score
+	var enemy: Area2D = game.spawn_enemy("scarab", game.player.global_position + Vector2(300, 0))
+	for i in 900:
+		if not is_instance_valid(enemy):
+			break
 		await process_frame
-	assert_true(not is_instance_valid(enemy) or enemy.hp < hp0, "shots_kill")
+	assert_true(not is_instance_valid(enemy), "shots_kill")
+	assert_true(game.score > score0, "kill_scores")
+	assert_true(int(game.bank.played_counts.get("enemy_die", 0)) > 0, "sfx_enemy_die")
 	game.player.power = 1
 	game.spawn_pickup(game.player.global_position)
 	for i in 30:
 		await process_frame
 	assert_eq(game.player.power, 2, "pickup_powers")
+	assert_true(int(game.bank.played_counts.get("powerup", 0)) > 0, "sfx_powerup")
+	game.player.invuln = 0.0
+	var php: int = game.player.hp
+	game.player.take_hit(null)
+	assert_eq(game.player.hp, php - 1, "player_takes_hit")
+	assert_true(int(game.bank.played_counts.get("player_hit", 0)) > 0, "sfx_player_hit")
 	var boss: Area2D = Boss.new()
 	game.get_node("World").add_child(boss)
 	var boss_dead: Array = [false]
@@ -247,6 +379,7 @@ func _test_gameplay() -> void:
 		boss.take_damage(1, boss.global_position)
 	assert_true(bool(boss_dead[0]), "boss_dies")
 	assert_eq(game.state, 4, "stage_clear_state")
+	assert_true(int(game.bank.played_counts.get("boss_die", 0)) > 0, "sfx_boss_die")
 	root.remove_child(game)
 	game.free()
 	_gameplay_done = true
