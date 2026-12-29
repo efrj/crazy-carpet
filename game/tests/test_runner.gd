@@ -23,6 +23,7 @@ func _initialize() -> void:
 		"test_input_actions",
 		"test_fonts_load",
 		"test_fonts_packaging",
+		"test_art_assets",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -88,6 +89,48 @@ func test_fonts_load() -> bool:
 func test_fonts_packaging() -> bool:
 	assert_true(not FileAccess.file_exists("res://fonts/files/.gdignore"), "fonts_no_gdignore")
 	assert_true(FileAccess.file_exists("res://fonts/FONT_LICENSES.txt"), "font_licenses")
+	return true
+
+
+const ART_OPAQUE: Array[String] = [
+	"res://assets/art/bg_f1_far.jpg",
+	"res://assets/art/bg_f2_far.jpg",
+	"res://assets/art/bg_f3_far.jpg",
+	"res://assets/art/bg_f4_far.jpg",
+]
+const ART_KEYED: Array[String] = [
+	"res://assets/art/hero.png",
+	"res://assets/art/enemy_vulture.png",
+	"res://assets/art/enemy_scarab.png",
+	"res://assets/art/enemy_genie.png",
+	"res://assets/art/enemy_parrot.png",
+	"res://assets/art/enemy_automaton.png",
+	"res://assets/art/boss_witch.png",
+	"res://assets/art/boss_snake.png",
+	"res://assets/art/boss_skull.png",
+	"res://assets/art/boss_lips.png",
+	"res://assets/art/pickup_p.png",
+	"res://assets/art/bg_f1_near.png",
+	"res://assets/art/bg_f2_near.png",
+	"res://assets/art/bg_f3_near.png",
+	"res://assets/art/bg_f4_near.png",
+]
+
+
+func test_art_assets() -> bool:
+	for path: String in ART_OPAQUE:
+		var tex: Texture2D = load(path)
+		assert_true(tex != null, "art_load:" + path)
+		if tex != null:
+			assert_true(tex.get_width() >= 1280 and tex.get_height() >= 640, "art_size:" + path)
+	for path: String in ART_KEYED:
+		var tex: Texture2D = load(path)
+		assert_true(tex != null, "art_load:" + path)
+		if tex != null:
+			var img: Image = tex.get_image()
+			assert_true(img.detect_alpha() != Image.ALPHA_NONE, "art_alpha:" + path)
+			assert_true(img.get_pixel(0, 0).a < 0.05, "art_corner:" + path)
+			assert_true(img.get_pixel(img.get_width() - 1, 0).a < 0.05, "art_corner_tr:" + path)
 	return true
 
 

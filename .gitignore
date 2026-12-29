@@ -15,3 +15,6 @@ game/*.log
 # SO
 Thumbs.db
 .DS_Store
+
+# Gerações brutas de imagem (só os finais com alfa entram em game/assets/art)
+/generated_images/
