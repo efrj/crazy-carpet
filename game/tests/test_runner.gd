@@ -18,6 +18,7 @@ var _gameplay_done: bool = false
 var _screens_done: bool = false
 var _fixes_done: bool = false
 var _fixes2_done: bool = false
+var _ship_done: bool = false
 
 const EXPECTED_ACTIONS: Array[String] = [
 	"move_left", "move_right", "move_up", "move_down",
@@ -63,6 +64,10 @@ func _initialize() -> void:
 	if not _fixes2_done:
 		failed += 1
 		push_error("FAIL wave2_fixes: nao terminou (runtime error?)")
+	await _test_ship_fixes()
+	if not _ship_done:
+		failed += 1
+		push_error("FAIL ship_fixes: nao terminou (runtime error?)")
 	print("Results: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -565,3 +570,53 @@ func _test_wave2_fixes() -> void:
 	root.remove_child(game)
 	game.free()
 	_fixes2_done = true
+
+
+func _test_ship_fixes() -> void:
+	var swings: Dictionary = {"witch": 70.0, "snake": 0.0, "skull": 40.0, "lips": 110.0}
+	for id: String in EnemyDefs.BOSSES:
+		var def: Dictionary = EnemyDefs.BOSSES[id]
+		var tex: Texture2D = load(String(def["tex"]))
+		var half_w: float = tex.get_width() * float(def["scale"]) / 2.0
+		var edge: float = float(def["anchor_x"]) + float(swings[id]) + half_w
+		assert_true(edge <= 1280.0, "boss_inside:" + id)
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	var game: Node = scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	game.start_run()
+	await process_frame
+	assert_eq(game.player.z_index, 10, "hero_on_top")
+	var guard: Area2D = game.spawn_enemy("scarab", Vector2(1300, 400))
+	guard._fire_cd = 0.0
+	for i in 6:
+		await process_frame
+	assert_eq(get_nodes_in_group("enemy_shot").size(), 0, "no_offscreen_fire")
+	guard.position.x = 1200.0
+	for i in 6:
+		await process_frame
+	assert_true(get_nodes_in_group("enemy_shot").size() > 0, "onscreen_fires")
+	var boss: Area2D = Boss.new()
+	game.get_node("World/Actors").add_child(boss)
+	boss.setup("skull", game, "cyan")
+	boss.take_damage(99999, boss.global_position)
+	assert_eq(boss.hp, 0, "boss_hp_clamped")
+	game.get_node("World/Actors").remove_child(boss)
+	boss.free()
+	game.start_stage(3)
+	await process_frame
+	game._spawn_boss()
+	await process_frame
+	await process_frame
+	game._boss.take_damage(99999, game._boss.global_position)
+	await process_frame
+	assert_eq(game.state, 6, "f4_kill_wins")
+	assert_true(game.screens._end.visible, "win_shown_flow")
+	assert_true(game.screens._end_primary.text == "Jogar de novo", "win_replay")
+	game._unhandled_input(_action_event("confirm"))
+	await process_frame
+	assert_eq(game.state, 1, "win_confirm_restarts")
+	root.remove_child(game)
+	game.free()
+	_ship_done = true

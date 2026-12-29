@@ -32,6 +32,7 @@ func setup(game: Node, pos: Vector2) -> void:
 	add_to_group("player")
 	collision_layer = 1
 	collision_mask = 28
+	z_index = 10
 	_sprite = Sprite2D.new()
 	_sprite.texture = load("res://assets/art/hero.png")
 	_sprite.scale = Vector2(0.3, 0.3)

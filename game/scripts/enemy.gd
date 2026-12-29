@@ -157,7 +157,7 @@ func _animate(behavior: String) -> void:
 
 func _tick_fire(delta: float) -> void:
 	_fire_cd -= delta
-	if _fire_cd > 0.0 or position.x > 1320.0:
+	if _fire_cd > 0.0 or position.x > 1260.0:
 		return
 	_fire_cd = float(_def["fire"])
 	var from: Vector2 = global_position + Vector2(-30, 0)

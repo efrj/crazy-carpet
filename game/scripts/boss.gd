@@ -58,7 +58,7 @@ func despawn() -> void:
 func take_damage(dmg: int, _at_pos: Vector2) -> void:
 	if hp <= 0:
 		return
-	hp -= dmg
+	hp = maxi(0, hp - dmg)
 	if _flash_cd >= 0.15:
 		_flash_cd = 0.0
 		_game.feel.flash(_sprite, float(_game.feel.profile["boss"]["damage_flash_s"]))
@@ -71,21 +71,22 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_flash_cd += delta
 	var behavior: String = String(_def["behavior"])
+	var ax: float = float(_def.get("anchor_x", 1050.0))
 	var target: Vector2 = position
 	match behavior:
 		"boss_witch":
-			target = Vector2(1050.0 + 70.0 * sin(_clock * 0.5), 360.0 + 140.0 * sin(_clock * 0.9))
+			target = Vector2(ax + 70.0 * sin(_clock * 0.5), 360.0 + 140.0 * sin(_clock * 0.9))
 			_attack_dual(delta, 2.2, 6.0, _witch_fan, _witch_summon)
 		"boss_snake":
-			target = Vector2(1050.0, 360.0 + 90.0 * sin(_clock * 1.1))
+			target = Vector2(ax, 360.0 + 90.0 * sin(_clock * 1.1))
 			_sprite.scale.y = _base_scale * (1.0 + 0.12 * sin(_clock * 3.0))
 			_attack_dual(delta, 2.4, 5.0, _snake_arcs, _snake_burst)
 		"boss_skull":
-			target = Vector2(1050.0 + 40.0 * sin(_clock * 0.8), _game.player_position().y)
+			target = Vector2(ax + 40.0 * sin(_clock * 0.8), _game.player_position().y)
 			_attack_dual(delta, 2.4, 7.0, _skull_fan, _skull_minions)
 		"boss_lips":
 			var a: float = _clock * 0.8
-			target = Vector2(1050.0 + 110.0 * cos(a), 360.0 + 130.0 * sin(a))
+			target = Vector2(ax + 110.0 * cos(a), 360.0 + 130.0 * sin(a))
 			_attack_dual(delta, 2.6, 6.0, _lips_kiss, _lips_ring)
 	position = position.lerp(target, 1.0 - exp(-2.5 * delta))
 	_idle(behavior)

@@ -72,6 +72,9 @@ dispensadas pelo próprio modo (ver Waivers). Sem limite de tempo declarado.
 - **W6 — hardware-alvo real (i3 2ª gen / HD 3000) indisponível**: medição nesta máquina
   (Intel UHD, OpenGL 3.3) + orçamento conservador (Compatibility, sem pós-processamento
   pesado, partículas com teto); mínimo documentado como OpenGL 3.3.
+- **W7 — fixes pós-teto sem 4ª onda**: os ajustes da onda 3 entraram após o teto de ondas
+  e foram verificados pelo autor (testes + capturas), não por críticos frescos; ver
+  `playtest.md`.
 
 ## Direção (par)
 

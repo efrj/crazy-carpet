@@ -36,4 +36,34 @@ Build congelado: `bd9749ba0a1cb591b41362d0f66a5396184fa340`
 (`game/` idêntico desde esse commit; só `docs/`, `release-log/`,
 `playtest.md` e `README.md` mudaram depois).
 
-(veredito pendente)
+- Sistemas: **GO CONDICIONAL** (`fidelity=8 playability=7 look=9 polish=7
+  overall=8`). 11/11 fatos do brief ok (3 parcialmente: fps com picos do
+  harness, i3-2gen e áudio UNVERIFIED). 2 majors, 4 polish, nenhum blocker.
+- Visual: **NÃO EMBARCA** (Overall 7, fidelity 7, environment 8, UI 8).
+  3 majors, 6 polish.
+
+Destino de cada achado (verificado pelo autor; sem 4ª onda — teto gasto):
+
+- Picos de ~600 ms no tour: **encenação** (readback das capturas + salto
+  de relógio que despeja a timeline). Jogo real não tem nenhum dos dois.
+- Vitória fora do fluxo real: **corrigido com teste** (`f4_kill_wins`:
+  matar o boss F4 → `WIN` → tela → recomeço).
+- Caveira cortada: **corrigido** (`anchor_x` por chefe: 1000/1050/990/970
+  + teste `boss_inside`; tour12 prova os 4 enquadrados).
+- Corações do lábio vs "projéteis-coração": **rejeitado** — não existem
+  projéteis em forma de coração no jogo (só orbes); confusão com o HUD
+  já julgada improvável (escala/contexto distintos).
+- Herói sob inimigos: **corrigido** (`z_index = 10` no herói; tour12 prova).
+- HP negativo na barra: **corrigido** (`maxi(0, ...)` + teste).
+- Tiros vindos de fora da tela: **corrigido** (só atiram com x < 1260).
+- Dica atrás do dim da pausa: **corrigido** (esconde; restaura só no guia).
+- Anel dos orbes/dardos: **endurecido** (0.75/0.8; tour12 prova).
+- Pilha F4 / still F3 vazio: **encenação do tour** (salto de relógio).
+- Vazamentos no log de teste: **só do harness** (jogo puro sai limpo).
+- Navegação gamepad no pausa, input real, áudio ouvido, HD 3000:
+  **UNVERIFIED** (limite da sessão, waivers W4/W6).
+
+**Waiver W7**: os fixes acima entraram após o teto de 3 ondas, então
+nenhum crítico fresco os julgou — cada um foi verificado pelo autor com
+teste automatizado e/ou captura (`tests25.log`: 362 verdes; `tour12.log`
+limpo). O build exato embarcado é o commit deste playtest, não `bd9749b`.

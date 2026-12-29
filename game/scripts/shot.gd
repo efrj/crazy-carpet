@@ -14,13 +14,13 @@ var _target: Node2D
 
 
 static func dart_texture() -> Texture2D:
-	return _orb(Color(1, 1, 1), Color("ffd21f"), 56, 22, 0.55, 0.78, 0.7)
+	return _orb(Color(1, 1, 1), Color("ffd21f"), 56, 22, 0.55, 0.78, 0.8)
 
 
 static func orb_texture(kind: String) -> Texture2D:
 	if kind == "cyan":
-		return _orb(Color(1, 1, 1), Color("7df9ff"), 40, 40)
-	return _orb(Color(1, 1, 1), Color("ff4fd8"), 40, 40)
+		return _orb(Color(1, 1, 1), Color("7df9ff"), 40, 40, 0.42, 0.68, 0.75)
+	return _orb(Color(1, 1, 1), Color("ff4fd8"), 40, 40, 0.42, 0.68, 0.75)
 
 
 static func _orb(core: Color, mid: Color, w: int, h: int, core_stop: float = 0.42, ring_stop: float = 0.68, ring_dark: float = 0.6) -> Texture2D:

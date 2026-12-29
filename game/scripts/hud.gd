@@ -61,8 +61,11 @@ func set_pause_visible(value: bool) -> void:
 	_pause_box.visible = value
 	if value:
 		hide_banner()
+		_hint.visible = false
 		if is_instance_valid(_pause_first):
 			_pause_first.grab_focus()
+	elif _hint.text != "" and _game.state == 1 and _game.stage_index == 0 and int(_game.guide_beat) in [0, 1, 2, 3]:
+		_hint.visible = true
 
 
 func set_mute_visible(value: bool) -> void:
