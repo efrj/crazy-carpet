@@ -24,10 +24,10 @@ func _initialize() -> void:
 	_add_key("pause", [KEY_ESCAPE, KEY_P])
 	_add_pad_buttons("pause", [JOY_BUTTON_START])
 	_add_key("help", [KEY_F1, KEY_H])
-	# Reservada para o futuro (tiro manual opcional); tiro automático é o padrão.
-	_add_key("fire", [KEY_SPACE])
+	_add_pad_buttons("help", [JOY_BUTTON_BACK])
 	_add_key("restart", [KEY_R])
 	_add_key("title", [KEY_T])
+	_add_key("mute", [KEY_M])
 	var err: Error = ProjectSettings.save()
 	print("BOOTSTRAP-INPUT saved=%s" % str(err))
 	quit(1 if err != OK else 0)

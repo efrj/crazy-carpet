@@ -23,11 +23,13 @@ const ENEMIES: Dictionary = {
 		"tex": "res://assets/art/enemy_parrot.png", "hp": 1, "speed": 260.0,
 		"score": 150, "radius": 24.0, "scale": 0.3, "behavior": "diver",
 		"dive_x": 900.0, "dive_speed": 520.0, "fire": 0.0, "tier": "kill_small",
+		"flip_h": true,
 	},
 	"automaton": {
 		"tex": "res://assets/art/enemy_automaton.png", "hp": 6, "speed": 70.0,
 		"score": 400, "radius": 38.0, "scale": 0.36, "behavior": "hover",
 		"hover_x": 1020.0, "fire": 1.8, "shot_speed": 280.0, "tier": "kill_big",
+		"flip_h": true,
 	},
 	"mini_skull": {
 		"tex": "res://assets/art/boss_skull.png", "hp": 1, "speed": 230.0,
@@ -39,22 +41,23 @@ const ENEMIES: Dictionary = {
 const BOSSES: Dictionary = {
 	"witch": {
 		"name": "BRUXA DA AREIA", "tex": "res://assets/art/boss_witch.png",
-		"hp": 130, "score": 5000, "radius": 70.0, "scale": 0.62,
+		"hp": 90, "score": 5000, "radius": 70.0, "scale": 0.62,
 		"behavior": "boss_witch", "tier": "boss_die",
+		"flip_h": true,
 	},
 	"snake": {
 		"name": "SERPENTE DO JARRO", "tex": "res://assets/art/boss_snake.png",
-		"hp": 150, "score": 6000, "radius": 78.0, "scale": 0.66,
+		"hp": 100, "score": 6000, "radius": 78.0, "scale": 0.66,
 		"behavior": "boss_snake", "tier": "boss_die",
 	},
 	"skull": {
 		"name": "CAVEIRA DAS NUVENS", "tex": "res://assets/art/boss_skull.png",
-		"hp": 170, "score": 7000, "radius": 88.0, "scale": 0.72,
+		"hp": 115, "score": 7000, "radius": 88.0, "scale": 0.72,
 		"behavior": "boss_skull", "tier": "boss_die",
 	},
 	"lips": {
 		"name": "BEIJO CÓSMICO", "tex": "res://assets/art/boss_lips.png",
-		"hp": 190, "score": 9000, "radius": 92.0, "scale": 0.78,
+		"hp": 130, "score": 9000, "radius": 92.0, "scale": 0.78,
 		"behavior": "boss_lips", "tier": "boss_die",
 	},
 }

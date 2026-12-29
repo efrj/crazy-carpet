@@ -17,6 +17,7 @@ var _dive_dir: Vector2 = Vector2.LEFT
 var _phase: float = 0.0
 var _hops: int = 0
 var _leaving: bool = false
+var _hopped: bool = false
 var _sprite: Sprite2D
 
 
@@ -36,6 +37,7 @@ func setup(enemy_type: String, pos: Vector2, game: Node, shot_kind: String) -> v
 	_sprite.texture = load(String(_def["tex"]))
 	var s: float = float(_def["scale"])
 	_sprite.scale = Vector2(s, s)
+	_sprite.flip_h = bool(_def.get("flip_h", false))
 	add_child(_sprite)
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -102,20 +104,23 @@ func _process(delta: float) -> void:
 			elif _phase < 2.5:
 				_sprite.modulate.a = 1.0 - (_phase - 2.2) / 0.3
 			elif _phase < 2.6:
-				_hops += 1
-				if _hops >= 3:
-					_leaving = true
-					_sprite.modulate.a = 1.0
-					return
-				position = Vector2(randf_range(800, 1250), randf_range(120, 620))
-				_base_y = position.y
+				if not _hopped:
+					_hopped = true
+					_hops += 1
+					if _hops >= 3:
+						_leaving = true
+						_sprite.modulate.a = 1.0
+						return
+					position = Vector2(randf_range(800, 1250), randf_range(200, 600))
+					_base_y = position.y
 				_sprite.modulate.a = 0.0
 			elif _phase < 2.9:
 				_sprite.modulate.a = (_phase - 2.6) / 0.3
 			else:
 				_phase = 0.0
+				_hopped = false
 				_sprite.modulate.a = 1.0
-	if position.x < -140.0:
+	if position.x < -140.0 or position.y < -140.0 or position.y > 860.0:
 		queue_free()
 
 

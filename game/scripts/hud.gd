@@ -7,6 +7,7 @@ var _score: Label
 var _stage: Label
 var _lives: Label
 var _power: Label
+var _boss_plate: PanelContainer
 var _boss_box: VBoxContainer
 var _boss_name: Label
 var _boss_bar: ProgressBar
@@ -14,7 +15,10 @@ var _banner_title: Label
 var _banner_sub: Label
 var _banner_box: VBoxContainer
 var _hint: Label
+var _mute: Label
+var _progress: ProgressBar
 var _pause_box: Control
+var _pause_first: Button
 var _banner_tween: Tween
 var _top_margin: MarginContainer
 var _game: Node
@@ -26,7 +30,7 @@ func set_hud_visible(value: bool) -> void:
 		if _banner_tween and _banner_tween.is_valid():
 			_banner_tween.kill()
 		_banner_box.visible = false
-		_boss_box.visible = false
+		_boss_plate.visible = false
 		_hint.visible = false
 		_pause_box.visible = false
 
@@ -35,6 +39,7 @@ func setup(game: Node) -> void:
 	_game = game
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
+	set_process(true)
 	game.score_changed.connect(_on_score)
 	game.hp_changed.connect(_on_hp)
 	game.power_changed.connect(_on_power)
@@ -47,8 +52,19 @@ func setup(game: Node) -> void:
 	game.hint_hidden.connect(hide_hint)
 
 
+func _process(_delta: float) -> void:
+	if is_instance_valid(_progress) and is_instance_valid(_game.stage):
+		_progress.value = _game.stage.progress()
+
+
 func set_pause_visible(value: bool) -> void:
 	_pause_box.visible = value
+	if value and is_instance_valid(_pause_first):
+		_pause_first.grab_focus()
+
+
+func set_mute_visible(value: bool) -> void:
+	_mute.visible = value
 
 
 func show_banner(text: String, sub: String) -> void:
@@ -74,6 +90,11 @@ func hide_hint() -> void:
 	_hint.visible = false
 
 
+func hide_hint_matching(text: String) -> void:
+	if _hint.visible and _hint.text == text:
+		_hint.visible = false
+
+
 func _on_score(score: int) -> void:
 	_score.text = "SCORE %07d" % score
 
@@ -97,7 +118,7 @@ func _on_boss_show(boss_name: String, hp: int, max_hp: int) -> void:
 	_boss_name.text = boss_name
 	_boss_bar.max_value = max_hp
 	_boss_bar.value = hp
-	_boss_box.visible = true
+	_boss_plate.visible = true
 
 
 func _on_boss_hp(hp: int, _max_hp: int) -> void:
@@ -105,7 +126,7 @@ func _on_boss_hp(hp: int, _max_hp: int) -> void:
 
 
 func _on_boss_hide() -> void:
-	_boss_box.visible = false
+	_boss_plate.visible = false
 
 
 func _plate(alpha: float) -> StyleBoxFlat:
@@ -182,20 +203,51 @@ func _build() -> void:
 	left_inner.add_child(_score)
 	_stage = _label("", Fonts.BODY_BOLD_ID, 20, Color("f5b301"))
 	left_inner.add_child(_stage)
+	_progress = ProgressBar.new()
+	_progress.min_value = 0.0
+	_progress.max_value = 1.0
+	_progress.value = 0.0
+	_progress.custom_minimum_size = Vector2(220, 8)
+	_progress.show_percentage = false
+	var ptrack := StyleBoxFlat.new()
+	ptrack.bg_color = Color("241a20")
+	ptrack.set_corner_radius_all(4)
+	var pfill := StyleBoxFlat.new()
+	pfill.bg_color = Color("f5b301")
+	pfill.set_corner_radius_all(4)
+	_progress.add_theme_stylebox_override("background", ptrack)
+	_progress.add_theme_stylebox_override("fill", pfill)
+	left_inner.add_child(_progress)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer)
+	_boss_plate = PanelContainer.new()
+	_boss_plate.add_theme_stylebox_override("panel", _plate(0.75))
+	_boss_plate.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_boss_plate.visible = false
+	top.add_child(_boss_plate)
 	_boss_box = VBoxContainer.new()
 	_boss_box.add_theme_constant_override("separation", 2)
-	_boss_box.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_boss_box.visible = false
-	top.add_child(_boss_box)
+	_boss_plate.add_child(_boss_box)
 	_boss_name = _label("", Fonts.BODY_BOLD_ID, 22, Color("ff8a9e"))
 	_boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_boss_box.add_child(_boss_name)
 	_boss_bar = ProgressBar.new()
 	_boss_bar.custom_minimum_size = Vector2(360, 18)
 	_boss_bar.show_percentage = false
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("1a0d12")
+	track.set_corner_radius_all(9)
+	track.border_width_left = 2
+	track.border_width_right = 2
+	track.border_width_top = 2
+	track.border_width_bottom = 2
+	track.border_color = Color("000000")
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("c1272d")
+	fill.set_corner_radius_all(9)
+	_boss_bar.add_theme_stylebox_override("background", track)
+	_boss_bar.add_theme_stylebox_override("fill", fill)
 	_boss_box.add_child(_boss_bar)
 	var spacer2 := Control.new()
 	spacer2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -258,6 +310,11 @@ func _build() -> void:
 	var pause_plate := PanelContainer.new()
 	pause_plate.add_theme_stylebox_override("panel", _plate(0.92))
 	pause_center.add_child(pause_plate)
+	_mute = _label("MUDO (M)", Fonts.BODY_BOLD_ID, 20, Color("ff8a9e"))
+	_mute.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_mute.position -= Vector2(160, 60)
+	_mute.visible = false
+	add_child(_mute)
 	var pause_inner := VBoxContainer.new()
 	pause_plate.add_child(pause_inner)
 	var paused := _label("PAUSADO", Fonts.DISPLAY_ID, 56, Color("fff7e6"))
@@ -272,6 +329,7 @@ func _build() -> void:
 	pause_inner.add_child(prow)
 	var b_resume := _button("Continuar")
 	b_resume.pressed.connect(func() -> void: _game.set_paused(false))
+	_pause_first = b_resume
 	prow.add_child(b_resume)
 	var b_restart := _button("Recomeçar")
 	b_restart.pressed.connect(func() -> void: _game.restart_stage())

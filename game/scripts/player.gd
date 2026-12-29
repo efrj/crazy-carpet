@@ -10,7 +10,7 @@ const DECEL: float = 3200.0
 const FIRE_INTERVAL: float = 0.16
 const MIN_X: float = 40.0
 const MAX_X: float = 900.0
-const MIN_Y: float = 90.0
+const MIN_Y: float = 160.0
 const MAX_Y: float = 660.0
 const HIT_RADIUS: float = 14.0
 
@@ -28,6 +28,7 @@ var _sprite: Sprite2D
 func setup(game: Node, pos: Vector2) -> void:
 	_game = game
 	position = pos
+	invuln = 1.0
 	add_to_group("player")
 	collision_layer = 1
 	collision_mask = 28
@@ -94,10 +95,11 @@ func take_hit(_shot: Node) -> void:
 	if invuln > 0.0 or hp <= 0:
 		return
 	hp -= 1
+	var dropped: bool = power > 1
 	power = maxi(1, power - 1)
 	invuln = float(_game.feel.profile["player"]["invuln_s"])
 	damaged.emit(hp)
-	_game.on_player_hit(global_position)
+	_game.on_player_hit(global_position, dropped)
 	if hp <= 0:
 		died.emit()
 

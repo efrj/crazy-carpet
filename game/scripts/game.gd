@@ -61,6 +61,9 @@ var guide_start: Vector2 = Vector2.ZERO
 var _p_spawned: bool = false
 var _p_collected: bool = false
 var _death_tip: bool = false
+var _power_tip: bool = false
+var _stage_start_score: int = 0
+var _run_gen: int = 0
 
 
 func _ready() -> void:
@@ -88,6 +91,8 @@ func _ready() -> void:
 	screens.setup(self)
 	run_ended.connect(func(win: bool, end_score: int, end_best: int) -> void: screens.show_end(win, end_score, end_best, stage_index))
 	hud.set_hud_visible(false)
+	_apply_audio_pref()
+	bank.play_music("main")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
@@ -97,6 +102,9 @@ func _notification(what: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("mute"):
+		toggle_mute()
+		return
 	if event.is_action_pressed("help") and (state == State.TITLE or _paused):
 		screens.toggle_help()
 		return
@@ -128,17 +136,30 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func set_paused(value: bool) -> void:
-	if _paused == value:
-		return
-	_paused = value
 	if value:
+		if _paused:
+			return
+		_paused = true
 		feel.reset()
-	get_tree().paused = value
-	hud.set_pause_visible(value)
+		get_tree().paused = true
+		hud.set_pause_visible(true)
+	else:
+		_paused = false
+		get_tree().paused = false
+		hud.set_pause_visible(false)
 
 
 func is_paused() -> bool:
 	return _paused
+
+
+func toggle_mute() -> void:
+	var muted: bool = bank.toggle_mute()
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	cfg.set_value("audio", "muted", muted)
+	cfg.save(SAVE_PATH)
+	hud.set_mute_visible(muted)
 
 
 # ---------- fluxo ----------
@@ -163,6 +184,8 @@ func restartstage() -> void:
 
 func to_title() -> void:
 	set_paused(false)
+	_run_gen += 1
+	_save_best()
 	_clear_field()
 	if is_instance_valid(stage):
 		stage.queue_free()
@@ -171,7 +194,7 @@ func to_title() -> void:
 		player.queue_free()
 		player = null
 	state = State.TITLE
-	bank.stop_music()
+	bank.play_music("main")
 	boss_hide.emit()
 	hint_hidden.emit()
 	hud.set_hud_visible(false)
@@ -179,12 +202,19 @@ func to_title() -> void:
 
 
 func continue_run() -> void:
+	set_paused(false)
 	lives = START_LIVES
+	score = _stage_start_score
+	score_changed.emit(score)
+	screens.hide_all()
+	hud.set_hud_visible(true)
 	start_stage(stage_index)
 
 
 func start_stage(i: int) -> void:
 	stage_index = i
+	_run_gen += 1
+	_stage_start_score = score
 	_clear_field()
 	if is_instance_valid(stage):
 		stage.active = false
@@ -218,6 +248,8 @@ func start_stage(i: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if get_tree().paused:
+		return
 	if state == State.PLAY and stage_index == 0 and is_instance_valid(player):
 		_tick_guide(delta)
 	if state == State.PLAY and is_instance_valid(stage) and stage.is_time_done() and _boss == null:
@@ -280,6 +312,7 @@ func _begin_boss_warn() -> void:
 	var boss_id: String = String(StageDefs.STAGES[stage_index]["boss"])
 	bank.play_sfx("warning")
 	bank.play_music("boss")
+	hint_hidden.emit()
 	banner_asked.emit("CHEFÃO: " + String(EnemyDefs.BOSSES[boss_id]["name"]), "Prepare-se!")
 
 
@@ -306,6 +339,9 @@ func _on_boss_died(boss: Area2D) -> void:
 	_boss = null
 	boss_hide.emit()
 	_clear_shots()
+	for node: Node in get_tree().get_nodes_in_group("enemy"):
+		if node != boss and node.has_method("take_damage"):
+			node.take_damage(999, (node as Node2D).global_position)
 	if stage_index >= 3:
 		_win_run()
 	else:
@@ -314,6 +350,7 @@ func _on_boss_died(boss: Area2D) -> void:
 		var bonus: int = 1000 * (stage_index + 1)
 		score += bonus
 		score_changed.emit(score)
+		bank.play_sting("clear")
 		banner_asked.emit("FASE LIMPA!", "Bônus +%d" % bonus)
 
 
@@ -329,7 +366,10 @@ func _on_player_died() -> void:
 	lives -= 1
 	hp_changed.emit(0, lives)
 	if lives > 0:
+		var gen: int = _run_gen
 		await get_tree().create_timer(1.5).timeout
+		if gen != _run_gen or player != null:
+			return
 		if state == State.GAME_OVER or state == State.WIN:
 			return
 		player = Player.new()
@@ -341,13 +381,26 @@ func _on_player_died() -> void:
 		player.damaged.connect(func(hp_value: int) -> void: hp_changed.emit(hp_value, lives))
 		hp_changed.emit(player.hp, lives)
 		power_changed.emit(player.power)
+		bank.play_sfx("pickup")
 		if stage_index == 0 and not _death_tip and guide_beat == 99:
 			_death_tip = true
-			hint_asked.emit("Dica: fique no meio da tela, há mais espaço para fugir")
-			await get_tree().create_timer(5.0).timeout
-			hint_hidden.emit()
+			_show_ephemeral_tip("Dica: fique no meio da tela, há mais espaço para fugir", 5.0)
 	else:
 		_game_over()
+
+
+func _show_ephemeral_tip(text: String, duration: float) -> void:
+	hint_asked.emit(text)
+	await get_tree().create_timer(duration).timeout
+	hud.hide_hint_matching(text)
+
+
+func _freeze_field() -> void:
+	if is_instance_valid(stage):
+		stage.active = false
+	_clear_shots()
+	feel.reset()
+	get_tree().paused = true
 
 
 func _game_over() -> void:
@@ -355,13 +408,16 @@ func _game_over() -> void:
 	bank.stop_music()
 	boss_hide.emit()
 	hint_hidden.emit()
+	_freeze_field()
 	_save_best()
+	bank.play_sting("lose")
 	run_ended.emit(false, score, best)
 
 
 func _win_run() -> void:
 	state = State.WIN
-	bank.play_sting()
+	_freeze_field()
+	bank.play_sting("win")
 	boss_hide.emit()
 	hint_hidden.emit()
 	_save_best()
@@ -427,7 +483,7 @@ func on_enemy_killed(enemy: Area2D) -> void:
 	enemy.despawn()
 
 
-func on_player_hit(pos: Vector2) -> void:
+func on_player_hit(pos: Vector2, power_dropped: bool = false) -> void:
 	var tier: Dictionary = feel.tier("player_hit")
 	Explosion.spawn(_world, pos, Color("ff6b5c"), int(tier["particles"]))
 	feel.trauma(float(tier["shake"]))
@@ -435,6 +491,9 @@ func on_player_hit(pos: Vector2) -> void:
 	bank.play_sfx("player_hit")
 	if player:
 		power_changed.emit(player.power)
+	if power_dropped and stage_index == 0 and not _power_tip and guide_beat == 99:
+		_power_tip = true
+		_show_ephemeral_tip("Levou dano! Poder caiu — pegue P de novo", 4.0)
 
 
 func spawn_pickup(pos: Vector2) -> void:
@@ -481,6 +540,13 @@ func _load_best() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
 		best = int(cfg.get_value("game", "best", 0))
+
+
+func _apply_audio_pref() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK and bool(cfg.get_value("audio", "muted", false)):
+		bank.set_muted(true)
+		hud.set_mute_visible(true)
 
 
 func _save_best() -> void:

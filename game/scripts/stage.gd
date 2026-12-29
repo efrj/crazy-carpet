@@ -2,6 +2,7 @@ extends Node2D
 ## Fase: fundos em rolagem manual + linha do tempo de spawns.
 
 const Defs := preload("res://scripts/stage_defs.gd")
+const FadeTop := preload("res://scripts/fade_top.gdshader")
 
 var index: int = 0
 var clock: float = 0.0
@@ -13,8 +14,7 @@ var _game: Node
 var _pending: Array = []
 var _queue: Array = []
 var _scroll_factor: float = 1.0
-var _near_sprites: Array[Sprite2D] = []
-var _near_w: float = 1536.0
+var _strips: Array = []
 
 
 func setup(stage_index: int, game: Node) -> void:
@@ -27,32 +27,44 @@ func setup(stage_index: int, game: Node) -> void:
 
 
 func _build_back() -> void:
-	var far := Sprite2D.new()
-	far.texture = load(String(_def["far"]))
-	far.centered = true
-	far.position = Vector2(640, 360)
-	var fs: Vector2 = far.texture.get_size()
-	far.scale = Vector2(maxf(1280.0 / fs.x, 720.0 / fs.y), maxf(1280.0 / fs.x, 720.0 / fs.y))
-	add_child(far)
+	var far_tex: Texture2D = load(String(_def["far"]))
+	var far_scale: float = maxf(1280.0 / far_tex.get_size().x, 720.0 / far_tex.get_size().y)
+	_strips.append(_make_strip(far_tex, far_scale, 4, "scroll", 360.0))
 	var near_tex: Texture2D = load(String(_def["near"]))
-	_near_w = near_tex.get_size().x
-	for i in 4:
+	var near_y: float = 720.0 - near_tex.get_size().y / 2.0 + 40.0
+	_strips.append(_make_strip(near_tex, 1.0, 4, "near_scroll", near_y))
+	_layout_all()
+
+
+func _make_strip(tex: Texture2D, sprite_scale: float, count: int, speed_key: String, y: float) -> Dictionary:
+	var sprites: Array[Sprite2D] = []
+	var fade: ShaderMaterial = null
+	if speed_key == "near_scroll":
+		fade = ShaderMaterial.new()
+		fade.shader = FadeTop
+	for i in count:
 		var spr := Sprite2D.new()
-		spr.texture = near_tex
+		spr.texture = tex
 		spr.centered = true
+		spr.scale = Vector2(sprite_scale, sprite_scale)
+		if fade != null:
+			spr.material = fade
 		add_child(spr)
-		_near_sprites.append(spr)
-	_layout_near(0.0)
+		sprites.append(spr)
+	return {"sprites": sprites, "w": tex.get_size().x * sprite_scale, "key": speed_key, "y": y}
 
 
-func _layout_near(off: float) -> void:
-	var period: float = _near_w * 2.0
-	var m: float = off - floor(off / period) * period
-	var y: float = 720.0 - _near_sprites[0].texture.get_size().y / 2.0 + 40.0
-	for i in _near_sprites.size():
-		var spr: Sprite2D = _near_sprites[i]
-		spr.position = Vector2(m - _near_w + i * _near_w + 640.0 - _near_w / 2.0 - 768.0, y)
-		spr.flip_h = (i % 2) == 1
+func _layout_all() -> void:
+	for strip: Dictionary in _strips:
+		var w: float = strip["w"]
+		var period: float = w * 2.0
+		var off: float = -clock * float(_def[strip["key"]]) * _scroll_factor
+		var m: float = off - floor(off / period) * period
+		var sprites: Array = strip["sprites"]
+		for i in sprites.size():
+			var spr: Sprite2D = sprites[i]
+			spr.position = Vector2(m - w + i * w + 640.0 - w / 2.0 - 768.0, float(strip["y"]))
+			spr.flip_h = (i % 2) == 1
 
 
 func _process(delta: float) -> void:
@@ -63,7 +75,7 @@ func _process(delta: float) -> void:
 	clock += delta
 	_spawn_due()
 	_tick_queue(delta)
-	_layout_near(-clock * float(_def["near_scroll"]) * _scroll_factor)
+	_layout_all()
 
 
 func progress() -> float:

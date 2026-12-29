@@ -11,7 +11,11 @@ const MUSIC_STREAMS: Dictionary = {
 	"main": preload("res://assets/audio/music_main.wav"),
 	"boss": preload("res://assets/audio/music_boss.wav"),
 }
-const STING_STREAM: AudioStreamWAV = preload("res://assets/audio/sting_win.wav")
+const STING_STREAMS: Dictionary = {
+	"win": preload("res://assets/audio/sting_win.wav"),
+	"lose": preload("res://assets/audio/sting_lose.wav"),
+	"clear": preload("res://assets/audio/sting_clear.wav"),
+}
 const SFX_STREAMS: Dictionary = {
 	"shoot": preload("res://assets/audio/sfx_shoot.wav"),
 	"enemy_die": preload("res://assets/audio/sfx_enemy_die.wav"),
@@ -46,15 +50,17 @@ func _ready() -> void:
 	for i in 2:
 		var mp := AudioStreamPlayer.new()
 		mp.bus = MUSIC_BUS
+		mp.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(mp)
 		_music_players.append(mp)
 	_sting_player = AudioStreamPlayer.new()
 	_sting_player.bus = MUSIC_BUS
-	_sting_player.stream = STING_STREAM
+	_sting_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_sting_player)
 	for i in POOL_SIZE:
 		var sp := AudioStreamPlayer.new()
 		sp.bus = SFX_BUS
+		sp.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(sp)
 		_pool.append(sp)
 
@@ -86,9 +92,23 @@ func stop_music() -> void:
 		mp.stop()
 
 
-func play_sting() -> void:
+func play_sting(id: String = "win") -> void:
+	if not STING_STREAMS.has(id):
+		push_error("Sting desconhecido: " + id)
+		return
 	stop_music()
+	_sting_player.stream = STING_STREAMS[id]
 	_sting_player.play()
+
+
+func set_muted(value: bool) -> void:
+	AudioServer.set_bus_mute(0, value)
+
+
+func toggle_mute() -> bool:
+	var muted: bool = not AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_mute(0, muted)
+	return muted
 
 
 func play_sfx(id: String, pitch: float = 1.0) -> void:
@@ -117,8 +137,12 @@ func audit() -> Dictionary:
 	for i in AudioServer.bus_count:
 		buses.append(AudioServer.get_bus_name(i))
 	var pool_buses: Array[String] = []
+	var always: bool = true
 	for sp: AudioStreamPlayer in _pool:
 		pool_buses.append(sp.bus)
+		always = always and sp.process_mode == Node.PROCESS_MODE_ALWAYS
+	for mp: AudioStreamPlayer in _music_players:
+		always = always and mp.process_mode == Node.PROCESS_MODE_ALWAYS
 	return {
 		"buses": buses,
 		"music": music_info,
@@ -126,6 +150,7 @@ func audit() -> Dictionary:
 		"pool": _pool.size(),
 		"pool_buses": pool_buses,
 		"master_limiter": _master_has_limiter(),
+		"players_always": always and _sting_player.process_mode == Node.PROCESS_MODE_ALWAYS,
 	}
 
 

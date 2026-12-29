@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Telas: título, ajuda, fim/vitória. Teclado + mouse, foco no primeiro botão.
 
 const Fonts := preload("res://fonts/font_loader.gd")
+const FadeTop := preload("res://scripts/fade_top.gdshader")
 
 var _game: Node
 var _title: Control
@@ -54,11 +55,11 @@ func show_end(win: bool, score: int, best: int, stage_index: int) -> void:
 	_end.visible = true
 	if win:
 		_end_title.text = "VOCÊ VENCEU!"
-		_end_info.text = "As 4 fases limpas! Placar: %d" % score
+		_end_info.text = "As 4 fases limpas! Placar: %07d" % score
 		_end_primary.text = "Jogar de novo"
 	else:
 		_end_title.text = "FIM DE JOGO"
-		_end_info.text = "Fase %d — Placar: %d" % [stage_index + 1, score]
+		_end_info.text = "Fase %d — Placar: %07d" % [stage_index + 1, score]
 		_end_primary.text = "Continuar na fase %d" % [stage_index + 1]
 	_end_record.visible = score >= best and score > 0
 	_end_primary.grab_focus()
@@ -131,10 +132,13 @@ func _build_title() -> void:
 	far.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_title.add_child(far)
 	var near := TextureRect.new()
-	near.texture = load("res://assets/art/bg_f1_near.png")
+	near.texture = load("res://assets/art/bg_f1_near.jpg")
 	near.set_anchors_preset(Control.PRESET_FULL_RECT)
 	near.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	near.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var fade := ShaderMaterial.new()
+	fade.shader = FadeTop
+	near.material = fade
 	_title.add_child(near)
 	var center := CenterContainer.new()
 	center.name = "Center"
@@ -204,11 +208,12 @@ func _build_help() -> void:
 	plate.add_child(box)
 	box.add_child(_label("COMO JOGAR", Fonts.DISPLAY_ID, 48, Color("fff7e6")))
 	for line: String in [
-		"Mover: Setas ou WASD",
+		"Mover: Setas ou WASD (gamepad: direcional/analógico)",
 		"Tiro: automático, mire desviando",
-		"Pegue o P para fortalecer (até 3)",
-		"Desvie dos tiros coloridos",
-		"Pausa: ESC   •   Ajuda: F1",
+		"Pegue o P para fortalecer (até 3); dano reduz o poder",
+		"Desvie dos tiros coloridos; chefão no fim de cada fase",
+		"Pausa: ESC   •   Ajuda: F1   •   Mudo: M",
+		"Na pausa: R recomeça a fase, T volta ao título",
 	]:
 		box.add_child(_label(line, Fonts.BODY_ID, 24, Color("fff7e6")))
 	var close := _button("Fechar")

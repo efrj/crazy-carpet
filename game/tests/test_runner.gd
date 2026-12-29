@@ -5,6 +5,7 @@ extends SceneTree
 const Fonts := preload("res://fonts/font_loader.gd")
 const Bank := preload("res://scripts/audio_bank.gd")
 const Boss := preload("res://scripts/boss.gd")
+const Game := preload("res://scripts/game.gd")
 const Feel := preload("res://scripts/feel.gd")
 const EnemyDefs := preload("res://scripts/enemy_defs.gd")
 const StageDefs := preload("res://scripts/stage_defs.gd")
@@ -14,10 +15,11 @@ var failed: int = 0
 var _audio_done: bool = false
 var _gameplay_done: bool = false
 var _screens_done: bool = false
+var _fixes_done: bool = false
 
 const EXPECTED_ACTIONS: Array[String] = [
 	"move_left", "move_right", "move_up", "move_down",
-	"confirm", "pause", "help", "fire", "restart", "title",
+	"confirm", "pause", "help", "restart", "title", "mute",
 ]
 
 
@@ -33,6 +35,7 @@ func _initialize() -> void:
 		"test_design_tables",
 		"test_feel_profile",
 		"test_feel_unit",
+		"test_physics_interp",
 	]
 	for t: String in tests:
 		if call(t) != true:
@@ -50,6 +53,10 @@ func _initialize() -> void:
 	if not _screens_done:
 		failed += 1
 		push_error("FAIL screens: nao terminou (runtime error?)")
+	await _test_wave1_fixes()
+	if not _fixes_done:
+		failed += 1
+		push_error("FAIL wave1_fixes: nao terminou (runtime error?)")
 	print("Results: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed > 0 else 0)
 
@@ -89,14 +96,30 @@ func _test_screens() -> void:
 	await process_frame
 	assert_true(not game.is_paused(), "restart_unpauses")
 	assert_true(game.stage.clock < 1.0, "restart_resets_clock")
+	game.score = 500
 	game._game_over()
 	await process_frame
 	assert_eq(game.state, 5, "game_over_state")
 	assert_true(game.screens._end.visible, "end_visible")
+	assert_true(not game.stage.active, "end_freezes_stage")
+	assert_true(paused, "end_freezes_tree")
 	game._unhandled_input(_action_event("confirm"))
 	await process_frame
 	assert_eq(game.state, 1, "confirm_continues")
 	assert_eq(game.stage_index, 0, "continue_same_stage")
+	assert_true(not game.screens._end.visible, "continue_hides_end")
+	assert_true(not paused, "continue_unpauses")
+	assert_eq(game.score, 0, "continue_resets_score")
+	game.hud.set_mute_visible(true)
+	assert_true(game.hud._mute.visible, "mute_indicator_on")
+	game.hud.set_mute_visible(false)
+	assert_true(not game.hud._mute.visible, "mute_indicator_off")
+	game.hud.show_hint("A")
+	game.hud.hide_hint_matching("B")
+	assert_true(game.hud._hint.visible, "hint_match_keeps")
+	game.hud.hide_hint_matching("A")
+	assert_true(not game.hud._hint.visible, "hint_match_hides")
+	assert_true(game.hud._progress.value >= 0.0 and game.hud._progress.value <= 1.0, "progress_bar_range")
 	game.to_title()
 	await process_frame
 	assert_eq(game.state, 0, "back_to_title")
@@ -199,6 +222,13 @@ func test_input_actions() -> bool:
 		assert_true(InputMap.has_action(action), "has_action:" + action)
 		if InputMap.has_action(action):
 			assert_true(not InputMap.action_get_events(action).is_empty(), "has_events:" + action)
+	assert_true(not InputMap.has_action("fire"), "fire_removed")
+	assert_eq(InputMap.action_get_events("help").size(), 3, "help_keys_pad")
+	return true
+
+
+func test_physics_interp() -> bool:
+	assert_eq(ProjectSettings.get_setting("physics/common/physics_interpolation"), false, "interp_off")
 	return true
 
 
@@ -234,10 +264,12 @@ const ART_KEYED: Array[String] = [
 	"res://assets/art/boss_skull.png",
 	"res://assets/art/boss_lips.png",
 	"res://assets/art/pickup_p.png",
-	"res://assets/art/bg_f1_near.png",
-	"res://assets/art/bg_f2_near.png",
-	"res://assets/art/bg_f3_near.png",
-	"res://assets/art/bg_f4_near.png",
+]
+const ART_NEAR: Array[String] = [
+	"res://assets/art/bg_f1_near.jpg",
+	"res://assets/art/bg_f2_near.jpg",
+	"res://assets/art/bg_f3_near.jpg",
+	"res://assets/art/bg_f4_near.jpg",
 ]
 
 
@@ -255,6 +287,11 @@ func test_art_assets() -> bool:
 			assert_true(img.detect_alpha() != Image.ALPHA_NONE, "art_alpha:" + path)
 			assert_true(img.get_pixel(0, 0).a < 0.05, "art_corner:" + path)
 			assert_true(img.get_pixel(img.get_width() - 1, 0).a < 0.05, "art_corner_tr:" + path)
+	for path: String in ART_NEAR:
+		var ntex: Texture2D = load(path)
+		assert_true(ntex != null, "art_load:" + path)
+		if ntex != null:
+			assert_true(ntex.get_width() == 1536 and ntex.get_height() == 512, "art_strip:" + path)
 	return true
 
 
@@ -290,6 +327,8 @@ func _test_audio_bank() -> void:
 	assert_true(float(music["main"]["length"]) > 10.0, "music_main_length")
 	assert_true(float(music["boss"]["length"]) > 10.0, "music_boss_length")
 	assert_eq((a["sfx_ids"] as Array).size(), 8, "sfx_count")
+	assert_true(bool(a["players_always"]), "players_always")
+	assert_eq(Bank.STING_STREAMS.size(), 3, "sting_count")
 	for id: String in Bank.SFX_STREAMS:
 		bank.play_sfx(id)
 		assert_true(true, "sfx_play:" + id)
@@ -300,7 +339,9 @@ func _test_audio_bank() -> void:
 	assert_eq(bank.current_music, "boss", "music_switch_boss")
 	bank.stop_music()
 	assert_eq(bank.current_music, "", "music_stop")
-	bank.play_sting()
+	for sting: String in ["win", "lose", "clear"]:
+		bank.play_sting(sting)
+		assert_true(true, "sting_play:" + sting)
 	root.remove_child(bank)
 	bank.free()
 	_audio_done = true
@@ -388,3 +429,56 @@ func _test_gameplay() -> void:
 	root.remove_child(game)
 	game.free()
 	_gameplay_done = true
+
+
+func _test_wave1_fixes() -> void:
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	var game: Node = scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	game.start_run()
+	await process_frame
+	assert_true(game.player.invuln > 0.9, "spawn_grace")
+	assert_true(load("res://scripts/fade_top.gdshader") != null, "fade_shader_load")
+	assert_true(game.stage._strips[1]["sprites"][0].material != null, "near_fade_material")
+	game.lives = 2
+	game.player.hp = 1
+	game.player.invuln = 0.0
+	game.player.take_hit(null)
+	game.restartstage()
+	await create_timer(1.8).timeout
+	assert_eq(get_nodes_in_group("player").size(), 1, "respawn_single_gen")
+	var genie: Area2D = game.spawn_enemy("genie", Vector2(1100, 400))
+	genie.hp = 999
+	await create_timer(3.4).timeout
+	assert_eq(genie._hops, 1, "genie_one_hop")
+	assert_true(not genie._leaving, "genie_stays")
+	var diver: Area2D = game.spawn_enemy("parrot", Vector2(600, 830))
+	diver._diving = true
+	diver._dive_dir = Vector2(0.1, 1.0).normalized()
+	for i in 12:
+		await process_frame
+	assert_true(not is_instance_valid(diver) or diver.is_queued_for_deletion(), "diver_frees_offscreen")
+	var boss: Area2D = Boss.new()
+	game.get_node("World/Actors").add_child(boss)
+	boss.setup("witch", game, "magenta")
+	await create_timer(0.4).timeout
+	assert_true(boss.position.x > 1050.0 and boss.position.x < 1420.0, "boss_slides_in")
+	game.get_node("World/Actors").remove_child(boss)
+	boss.free()
+	game.toggle_mute()
+	assert_true(AudioServer.is_bus_mute(0), "mute_on")
+	game.toggle_mute()
+	assert_true(not AudioServer.is_bus_mute(0), "mute_off")
+	game.score = 777
+	game.best = 0
+	game.to_title()
+	var cfg := ConfigFile.new()
+	cfg.load(Game.SAVE_PATH)
+	assert_eq(int(cfg.get_value("game", "best", 0)), 777, "title_saves_best")
+	assert_true(FileAccess.file_exists("res://assets/audio/sting_lose.wav"), "sting_lose_file")
+	assert_true(FileAccess.file_exists("res://assets/audio/sting_clear.wav"), "sting_clear_file")
+	root.remove_child(game)
+	game.free()
+	_fixes_done = true

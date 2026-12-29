@@ -36,14 +36,13 @@ func setup(id: String, game: Node, shot_kind: String) -> void:
 	_sprite = Sprite2D.new()
 	_sprite.texture = load(String(_def["tex"]))
 	_sprite.scale = Vector2(_base_scale, _base_scale)
+	_sprite.flip_h = bool(_def.get("flip_h", false))
 	add_child(_sprite)
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
 	circle.radius = float(_def["radius"])
 	shape.shape = circle
 	add_child(shape)
-	var tween: Tween = create_tween()
-	tween.tween_property(self, "position:x", 1050.0, 2.0).set_ease(Tween.EASE_OUT)
 
 
 func is_boss() -> bool:
@@ -72,24 +71,23 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_flash_cd += delta
 	var behavior: String = String(_def["behavior"])
+	var target: Vector2 = position
 	match behavior:
 		"boss_witch":
-			position.y = 360.0 + 140.0 * sin(_clock * 0.9)
-			position.x = 1050.0 + 70.0 * sin(_clock * 0.5)
+			target = Vector2(1050.0 + 70.0 * sin(_clock * 0.5), 360.0 + 140.0 * sin(_clock * 0.9))
 			_attack_dual(delta, 2.2, 6.0, _witch_fan, _witch_summon)
 		"boss_snake":
-			position.y = 360.0 + 90.0 * sin(_clock * 1.1)
+			target = Vector2(1050.0, 360.0 + 90.0 * sin(_clock * 1.1))
 			_sprite.scale.y = _base_scale * (1.0 + 0.12 * sin(_clock * 3.0))
 			_attack_dual(delta, 2.4, 5.0, _snake_arcs, _snake_burst)
 		"boss_skull":
-			var py: float = _game.player_position().y
-			position.y = lerpf(position.y, py, 0.5 * delta)
-			position.x = 1050.0 + 40.0 * sin(_clock * 0.8)
+			target = Vector2(1050.0 + 40.0 * sin(_clock * 0.8), _game.player_position().y)
 			_attack_dual(delta, 2.4, 7.0, _skull_fan, _skull_minions)
 		"boss_lips":
 			var a: float = _clock * 0.8
-			position = Vector2(1050.0 + 110.0 * cos(a), 360.0 + 130.0 * sin(a))
+			target = Vector2(1050.0 + 110.0 * cos(a), 360.0 + 130.0 * sin(a))
 			_attack_dual(delta, 2.6, 6.0, _lips_kiss, _lips_ring)
+	position = position.lerp(target, 1.0 - exp(-2.5 * delta))
 
 
 func _attack_dual(delta: float, cd_a: float, cd_b: float, atk_a: Callable, atk_b: Callable) -> void:

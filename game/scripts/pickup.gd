@@ -35,6 +35,8 @@ func _process(delta: float) -> void:
 	if _age >= LIFE:
 		queue_free()
 		return
+	if not is_instance_valid(_player):
+		_player = get_tree().get_first_node_in_group("player")
 	if is_instance_valid(_player):
 		var to: Vector2 = _player.global_position - global_position
 		if to.length() < MAGNET_RADIUS:

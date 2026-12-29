@@ -2,14 +2,14 @@ extends RefCounted
 ## Tabela das 4 fases: fundos, rolagem, linha do tempo de spawns e chefe.
 ## Spawn: [tempo_s, tipo, y_fracao(0..1 na faixa de voo), quantidade, intervalo_s].
 
-const PLAY_TOP: float = 90.0
+const PLAY_TOP: float = 160.0
 const PLAY_BOTTOM: float = 660.0
 
 const STAGES: Array = [
 	{
 		"name": "FASE 1 — CIDADE DO DESERTO",
 		"far": "res://assets/art/bg_f1_far.jpg",
-		"near": "res://assets/art/bg_f1_near.png",
+		"near": "res://assets/art/bg_f1_near.jpg",
 		"scroll": 90.0, "near_scroll": 220.0, "duration": 70.0,
 		"shot_color": "magenta", "boss": "witch",
 		"timeline": [
@@ -24,7 +24,7 @@ const STAGES: Array = [
 	{
 		"name": "FASE 2 — JARDINS DO PALÁCIO",
 		"far": "res://assets/art/bg_f2_far.jpg",
-		"near": "res://assets/art/bg_f2_near.png",
+		"near": "res://assets/art/bg_f2_near.jpg",
 		"scroll": 100.0, "near_scroll": 240.0, "duration": 75.0,
 		"shot_color": "magenta", "boss": "snake",
 		"timeline": [
@@ -39,7 +39,7 @@ const STAGES: Array = [
 	{
 		"name": "FASE 3 — MARES DE NUVENS",
 		"far": "res://assets/art/bg_f3_far.jpg",
-		"near": "res://assets/art/bg_f3_near.png",
+		"near": "res://assets/art/bg_f3_near.jpg",
 		"scroll": 110.0, "near_scroll": 260.0, "duration": 80.0,
 		"shot_color": "cyan", "boss": "skull",
 		"timeline": [
@@ -54,7 +54,7 @@ const STAGES: Array = [
 	{
 		"name": "FASE 4 — ESPAÇO PROFUNDO",
 		"far": "res://assets/art/bg_f4_far.jpg",
-		"near": "res://assets/art/bg_f4_near.png",
+		"near": "res://assets/art/bg_f4_near.jpg",
 		"scroll": 120.0, "near_scroll": 280.0, "duration": 85.0,
 		"shot_color": "cyan", "boss": "lips",
 		"timeline": [

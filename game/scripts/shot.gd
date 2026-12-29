@@ -27,9 +27,10 @@ static func _orb(core: Color, mid: Color, w: int, h: int) -> Texture2D:
 	var key: String = "%s_%d_%d" % [mid.to_html(), w, h]
 	if _tex_cache.has(key):
 		return _tex_cache[key]
+	var ring: Color = mid.darkened(0.6)
 	var grad := Gradient.new()
-	grad.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-	grad.colors = PackedColorArray([core, mid, Color(mid.r, mid.g, mid.b, 0.0)])
+	grad.offsets = PackedFloat32Array([0.0, 0.42, 0.68, 1.0])
+	grad.colors = PackedColorArray([core, mid, ring, Color(ring.r, ring.g, ring.b, 0.0)])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.width = w
@@ -82,6 +83,7 @@ func _process(delta: float) -> void:
 
 
 func despawn() -> void:
+	position = Vector2(-5000, -5000)
 	set_deferred("monitoring", false)
 	set_deferred("monitorable", false)
 	call_deferred("queue_free")
