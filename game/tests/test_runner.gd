@@ -13,12 +13,14 @@ const StageDefs := preload("res://scripts/stage_defs.gd")
 
 var passed: int = 0
 var failed: int = 0
+var skipped: int = 0
 var _audio_done: bool = false
 var _gameplay_done: bool = false
 var _screens_done: bool = false
 var _fixes_done: bool = false
 var _fixes2_done: bool = false
 var _ship_done: bool = false
+var _move_done: bool = false
 
 const EXPECTED_ACTIONS: Array[String] = [
 	"move_left", "move_right", "move_up", "move_down",
@@ -68,7 +70,11 @@ func _initialize() -> void:
 	if not _ship_done:
 		failed += 1
 		push_error("FAIL ship_fixes: nao terminou (runtime error?)")
-	print("Results: %d passed, %d failed" % [passed, failed])
+	await _test_movement()
+	if not _move_done:
+		failed += 1
+		push_error("FAIL movement: nao terminou (runtime error?)")
+	print("Results: %d passed, %d failed, %d skipped" % [passed, failed, skipped])
 	quit(1 if failed > 0 else 0)
 
 
@@ -117,8 +123,22 @@ func _test_screens() -> void:
 	game._unhandled_input(_action_event("pause"))
 	game._unhandled_input(_action_event("restart"))
 	await process_frame
+	assert_true(game.is_paused(), "restart_single_noop")
+	assert_eq(game.stage.clock, 10.0, "restart_single_keeps_clock")
+	game._unhandled_input(_action_event("restart"))
+	await process_frame
 	assert_true(not game.is_paused(), "restart_unpauses")
 	assert_true(game.stage.clock < 1.0, "restart_resets_clock")
+	game.stage.clock = 10.0
+	game._unhandled_input(_action_event("pause"))
+	var rb: Button = null
+	for b: Node in game.hud._pause_box.find_children("*", "Button", true, false):
+		if (b as Button).text == "Recomeçar":
+			rb = b as Button
+	assert_true(rb != null, "restart_button_exists")
+	rb.pressed.emit()
+	await process_frame
+	assert_true(game.stage.clock < 1.0, "restart_button_works")
 	game.score = 500
 	game._game_over()
 	await process_frame
@@ -205,6 +225,46 @@ func _test_screens() -> void:
 	root.remove_child(game2)
 	game2.free()
 	_screens_done = true
+
+
+func _user_writable() -> bool:
+	var probe := ConfigFile.new()
+	if probe.save("user://.cc_wtest") != OK:
+		return false
+	DirAccess.remove_absolute("user://.cc_wtest")
+	return true
+
+
+func _test_movement() -> void:
+	var scene: PackedScene = load("res://scenes/main.tscn")
+	var game: Node = scene.instantiate()
+	root.add_child(game)
+	await process_frame
+	await process_frame
+	game.start_run()
+	await process_frame
+	var x0: float = game.player.position.x
+	Input.action_press("move_right")
+	var prev: float = x0
+	var exact_count: int = 0
+	for i in 6:
+		await physics_frame
+		var cur: float = game.player.position.x
+		var s: float = cur - prev
+		prev = cur
+		print("move_sample i=%d dx=%.4f" % [i, s])
+		if absf(s - 420.0 / 60.0) < 0.01:
+			exact_count += 1
+	Input.action_release("move_right")
+	assert_true(exact_count >= 5, "move_exact_first_step")
+	Input.action_press("move_up")
+	await physics_frame
+	Input.action_release("move_up")
+	assert_true(game.player.position.y < 360.0, "move_up_negative_y")
+	assert_true(absf(game.player.rotation + 0.2) < 0.01, "tilt_follows_wish")
+	root.remove_child(game)
+	game.free()
+	_move_done = true
 
 
 func assert_eq(actual: Variant, expected: Variant, label: String) -> void:
@@ -497,9 +557,13 @@ func _test_wave1_fixes() -> void:
 	game.score = 777
 	game.best = 0
 	game.to_title()
-	var cfg := ConfigFile.new()
-	cfg.load(Game.SAVE_PATH)
-	assert_eq(int(cfg.get_value("game", "best", 0)), 777, "title_saves_best")
+	if _user_writable():
+		var cfg := ConfigFile.new()
+		cfg.load(Game.SAVE_PATH)
+		assert_eq(int(cfg.get_value("game", "best", 0)), 777, "title_saves_best")
+	else:
+		skipped += 1
+		print("SKIP title_saves_best: user:// unwritable")
 	assert_true(FileAccess.file_exists("res://assets/audio/sting_lose.wav"), "sting_lose_file")
 	assert_true(FileAccess.file_exists("res://assets/audio/sting_clear.wav"), "sting_clear_file")
 	root.remove_child(game)
@@ -520,9 +584,13 @@ func _test_wave2_fixes() -> void:
 	assert_eq(game.score, 0, "restart_resets_score")
 	game.toggle_mute()
 	game._save_best()
-	var cfg := ConfigFile.new()
-	cfg.load(Game.SAVE_PATH)
-	assert_true(bool(cfg.get_value("audio", "muted", false)), "save_keeps_mute")
+	if _user_writable():
+		var cfg := ConfigFile.new()
+		cfg.load(Game.SAVE_PATH)
+		assert_true(bool(cfg.get_value("audio", "muted", false)), "save_keeps_mute")
+	else:
+		skipped += 1
+		print("SKIP save_keeps_mute: user:// unwritable")
 	game.toggle_mute()
 	var before: int = int(game.bank.played_counts.get("enemy_shoot", 0))
 	game.spawn_enemy_shot(Vector2(900, 400), Vector2(-200, 0), "magenta")
